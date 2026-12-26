@@ -1,0 +1,13 @@
+bin/
+obj/
+dist/
+data/
+.vs/
+*.user
+*.suo
+selftest.txt
+*-preview.png
+ui-preview.png
+settings-preview.png
+full-preview.png
+quest-apk/
