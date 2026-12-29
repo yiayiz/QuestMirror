@@ -1,5 +1,7 @@
 # Quest 3 投屏（QuestMirror）
 
+**中文** | [English](README.en.md)
+
 把 **Meta Quest 3 / Quest 3S** 的画面通过 WiFi 投到 Windows 电脑上的轻量小工具。
 
 - Quest 端**不需要安装任何投屏 App**，只需要打开开发者模式和无线调试（或装一个开源小工具 Oculus Wireless ADB 一键开启）。

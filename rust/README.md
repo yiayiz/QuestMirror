@@ -1,5 +1,7 @@
 # Quest 3 投屏（QuestMirror · Rust 版）
 
+**中文** | [English](README.en.md)
+
 把 **Meta Quest 3 / Quest 3S** 的画面通过 WiFi 投到 Windows 电脑上的轻量小工具。这是 QuestMirror 的 **Rust 重写版**（当前版本 v1.1.0）：功能与 C# 版保持一致，界面换成玻璃岛屿风格（参考 [Smooth](https://github.com/fursonek/smooth) 的视觉与交互），单文件 exe 约 650 KB。
 
 > 本目录是仓库里的 Rust 版；C# 版（v1.0.0）在仓库根目录，两个版本的总览见 [根目录 README](../README.md)。
@@ -135,7 +137,7 @@ pwsh -File build.ps1 -Version 1.1.0
 ## 目录结构
 
 ```
-QuestMirror-Rust/
+rust/
 ├─ Cargo.toml
 ├─ src/
 │  ├─ main.rs         入口 / 单实例 / DPI / --selftest / --demo-video
