@@ -7,9 +7,44 @@
 - 画面默认裁剪成**单眼 16:9**，自动适配 Quest 3 / Quest 3S 的屏幕和镜头角度。
 - 纯观看、无声音、无账号、无云端，局域网直连，绿色免安装。
 
-![主界面](docs/images/ui.png)
+仓库里保留了两个实现，功能完全一致，按喜好下载任意一个即可：
 
-## 功能
+| 版本 | 技术栈 | 界面 | 绿色版大小 | 下载 |
+| --- | --- | --- | --- | --- |
+| **Rust 版 v1.1.0**（推荐） | Rust + Windows.UI.Composition + Direct2D | 玻璃岛屿风格：悬浮玻璃顶栏、胶囊按钮、弹簧动画、深浅主题跟随系统 | 11.3 MB（exe 约 650 KB） | [QuestMirror-v1.1.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.0/QuestMirror-v1.1.0-win-x64.zip) |
+| **C# 版 v1.0.0** | C# .NET 8 WinForms | 经典浅色圆角卡片界面 | 72 MB（自包含 .NET 单文件） | [QuestMirror-v1.0.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.0.0/QuestMirror-v1.0.0-win-x64.zip) |
+
+两个版本共用同一个配置目录 `%APPDATA%\QuestMirror`，设置和日志互通，可以随时换用。
+
+## 两个版本的区别
+
+| | Rust 版 v1.1.0 | C# 版 v1.0.0 |
+| --- | --- | --- |
+| 源码位置 | [`rust/`](rust/) | 仓库根目录（`*.cs`） |
+| 投屏功能 | 自动发现 / 自动重连 / 配对 / USB 开启 / 裁剪 / 全屏 / 自启 | 同左 |
+| 界面 | 玻璃岛屿、胶囊、弹簧动画、深浅主题、实时背景模糊 | 浅色圆角卡片 |
+| 窗口 | 无边框，按住任意空白处或画面即可拖动；全屏不置顶 | 系统标题栏 |
+| 体积 | exe 约 650 KB，压缩包 11.3 MB | 自包含单文件，压缩包 72 MB |
+| 运行时依赖 | 无（Windows 10/11 自带组件） | 无（已打包 .NET 运行时） |
+| 内存占用 | 私有内存约 55 MB | 约 100 MB 级 |
+
+## 界面
+
+Rust 版（v1.1.0）：
+
+![Rust 版主界面](rust/docs/images/ui.png)
+
+![Rust 版深色主题](rust/docs/images/ui-dark.png)
+
+![Rust 版设置](rust/docs/images/settings.png)
+
+C# 版（v1.0.0）：
+
+![C# 版主界面](docs/images/ui.png)
+
+![C# 版设置](docs/images/settings.png)
+
+## 功能（两版一致）
 
 - 自动发现：已连接设备 → mDNS 无线调试服务 → 上次连接的 IP → 局域网 5555 端口扫描
 - 自动连接 / 断线自动重连 / 头显关机不卡死
@@ -21,10 +56,10 @@
 
 ## 下载（绿色版）
 
-前往 [Releases](../../releases/latest) 下载 `QuestMirror-v1.0.0-win-x64.zip`：
+前往 [Releases](../../releases) 选择版本下载：
 
 1. 解压到任意文件夹（例如 `D:\QuestMirror`）。
-2. 双击 `QuestMirror.exe` 即可运行，无需安装，也无需安装 .NET 运行时（已打包为自包含单文件）。
+2. 双击 `QuestMirror.exe` 即可运行，无需安装，也无需安装任何运行时。
 3. 需要 Windows 10 / 11 x64。
 
 > 首次运行如果 Windows 防火墙弹窗，请允许 `adb.exe` 访问专用网络（mDNS 自动发现需要）。
@@ -61,8 +96,6 @@ adb shell pm grant tdg.oculuswirelessadb android.permission.WRITE_SECURE_SETTING
 4. 连接成功后拔掉数据线即可。
 
 ## 设置
-
-![设置](docs/images/settings.png)
 
 | 选项 | 说明 |
 | --- | --- |
@@ -101,6 +134,21 @@ Windows：scrcpy.exe 解码 → 嵌入到本软件窗口显示
 
 ## 从源码构建
 
+### Rust 版（`rust/` 目录）
+
+需要 Rust 工具链（rustup，stable，`x86_64-pc-windows-gnu` 或 `x86_64-pc-windows-msvc` 均可）：
+
+```powershell
+cd rust
+cargo build --release
+# 生成绿色版压缩包（exe + scrcpy 运行时）
+pwsh -File build.ps1 -Version 1.1.0
+```
+
+输出：`rust\dist\QuestMirror-v1.1.0-win-x64.zip`。详见 [rust/README.md](rust/README.md)。
+
+### C# 版（仓库根目录）
+
 需要 .NET 8 SDK（Windows）：
 
 ```powershell
@@ -117,7 +165,9 @@ pwsh -File build.ps1 -Version 1.0.0
 
 ```
 QuestMirror/
-├─ QuestMirror.csproj
+├─ README.md             本文件（两个版本的总览）
+├─ LICENSE               MIT
+├─ QuestMirror.csproj    C# 版项目文件
 ├─ Program.cs            入口 / 单实例
 ├─ MainForm.cs           主界面与连接流程
 ├─ SettingsForm.cs       设置窗口
@@ -128,9 +178,15 @@ QuestMirror/
 ├─ Native.cs             Win32 P/Invoke
 ├─ Ui.cs                 界面配色与控件
 ├─ SelfTest.cs           --selftest 解析自测
-├─ build.ps1             打包绿色版脚本
-├─ docs/images/          界面截图
-└─ runtime/scrcpy/       随软件分发的 adb + scrcpy 5.2
+├─ build.ps1             C# 版打包脚本
+├─ docs/images/          C# 版界面截图
+├─ runtime/scrcpy/       C# 版随软件分发的 adb + scrcpy 5.2
+└─ rust/                 Rust 版（v1.1.0）
+   ├─ Cargo.toml
+   ├─ src/               源码（app / window / gfx / glass / painter / adb / discovery / scrcpy …）
+   ├─ build.ps1          Rust 版打包脚本
+   ├─ docs/images/       Rust 版界面截图
+   └─ runtime/scrcpy/    Rust 版随软件分发的 adb + scrcpy 5.2
 ```
 
 ## 致谢
@@ -138,7 +194,8 @@ QuestMirror/
 - [scrcpy](https://github.com/Genymobile/scrcpy)（Apache-2.0）：投屏核心
 - [Android platform-tools](https://developer.android.com/tools/releases/platform-tools)：adb
 - [Oculus Wireless ADB](https://github.com/thedroidgeek/oculus-wireless-adb)（MIT）：头显端一键开启无线调试
-- 界面风格参考 [quest-cast](https://github.com/bilili-syy/quest-cast)
+- C# 版界面风格参考 [quest-cast](https://github.com/bilili-syy/quest-cast)
+- Rust 版界面风格参考 [Smooth](https://github.com/fursonek/smooth)（GPL-3.0，仅借鉴视觉与交互风格，未复制其代码）
 
 ## 免责声明
 
