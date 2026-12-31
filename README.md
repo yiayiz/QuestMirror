@@ -191,6 +191,15 @@ QuestMirror/
    └─ runtime/scrcpy/    Rust 版随软件分发的 adb + scrcpy 5.2
 ```
 
+## 版本历史
+
+每个版本的安装包都在 [Releases](../../releases) 页面，下面按版本顺序（从旧到新）列出：
+
+| 版本 | 主要更新 | 下载 |
+| --- | --- | --- |
+| [v1.0.0（C# 版）](https://github.com/yiayiz/QuestMirror/releases/tag/v1.0.0) | 首个版本：C# WinForms 界面，自动发现 / 自动重连 / 配对 / USB 开启 / 单眼 16:9 裁剪 / 全屏 / 开机自启 | [QuestMirror-v1.0.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.0.0/QuestMirror-v1.0.0-win-x64.zip) |
+| [v1.1.0（Rust 版）](https://github.com/yiayiz/QuestMirror/releases/tag/v1.1.0)（最新） | Rust 重写版：玻璃岛屿界面、弹簧动画、深浅主题；无边框窗口按住任意空白处或画面即可拖动；全屏不置顶；界面与 `--version` 显示版本号；修复视频视图下设置面板被视频窗口遮挡 | [QuestMirror-v1.1.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.0/QuestMirror-v1.1.0-win-x64.zip) |
+
 ## 致谢
 
 - [scrcpy](https://github.com/Genymobile/scrcpy)（Apache-2.0）：投屏核心

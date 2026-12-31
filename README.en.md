@@ -192,6 +192,15 @@ QuestMirror/
    └─ runtime/scrcpy/    adb + scrcpy 5.2 bundled with the Rust version
 ```
 
+## Version history
+
+Every version is available on the [Releases](../../releases) page, listed here in version order (oldest first):
+
+| Version | Highlights | Download |
+| --- | --- | --- |
+| [v1.0.0 (C#)](https://github.com/yiayiz/QuestMirror/releases/tag/v1.0.0) | First release: C# WinForms UI; auto discovery / auto reconnect / pairing / USB setup / single-eye 16:9 crop / fullscreen / launch at startup | [QuestMirror-v1.0.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.0.0/QuestMirror-v1.0.0-win-x64.zip) |
+| [v1.1.0 (Rust)](https://github.com/yiayiz/QuestMirror/releases/tag/v1.1.0) (latest) | Rust rewrite: glass-island UI, spring animations, light/dark theme; frameless window draggable from any blank area or the video; fullscreen no longer always-on-top; version shown in the UI and `--version`; settings panel no longer hidden behind the video window | [QuestMirror-v1.1.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.0/QuestMirror-v1.1.0-win-x64.zip) |
+
 ## Credits
 
 - [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0): casting core
