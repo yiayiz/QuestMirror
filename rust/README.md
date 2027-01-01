@@ -1,178 +1,178 @@
-# Quest 3 投屏（QuestMirror · Rust 版）
+# Quest 3 Casting (QuestMirror · Rust version)
 
-**中文** | [English](README.en.md)
+**English** | [中文](README.zh-CN.md)
 
-把 **Meta Quest 3 / Quest 3S** 的画面通过 WiFi 投到 Windows 电脑上的轻量小工具。这是 QuestMirror 的 **Rust 重写版**（当前版本 v1.1.0）：功能与 C# 版保持一致，界面换成玻璃岛屿风格（参考 [Smooth](https://github.com/fursonek/smooth) 的视觉与交互），单文件 exe 约 650 KB。
+A lightweight tool that casts the screen of a **Meta Quest 3 / Quest 3S** to a Windows PC over Wi-Fi. This is the **Rust rewrite** of QuestMirror (current version v1.1.0): same features as the C# version, with a glass-island UI inspired by [Smooth](https://github.com/fursonek/smooth) (visual and interaction style only, no code copied). Single exe ~650 KB.
 
-> 本目录是仓库里的 Rust 版；C# 版（v1.0.0）在仓库根目录，两个版本的总览见 [根目录 README](../README.md)。
+> This folder is the Rust version in the repository; the C# version (v1.0.0) lives at the repository root. See the [root README](../README.md) for an overview of both.
 
-- Quest 端**不需要安装任何投屏 App**，只需要打开开发者模式和无线调试（或装一个开源小工具 Oculus Wireless ADB 一键开启）。
-- Windows 端打开软件后自动查找头显、自动连接、自动出画面；头显关机/重启后自动重连。
-- 画面默认裁剪成**单眼 16:9**，自动适配 Quest 3 / Quest 3S 的屏幕和镜头角度。
-- 纯观看、无声音、无账号、无云端，局域网直连，绿色免安装。
+- **No casting app is needed on the headset** — just enable Developer Mode and Wireless Debugging (or use the open-source Oculus Wireless ADB tool to turn it on with one tap).
+- On Windows, the app finds the headset automatically, connects automatically and shows the picture; it reconnects automatically after the headset powers off or reboots.
+- The picture is cropped to a **single-eye 16:9** view by default, tuned for the Quest 3 / Quest 3S display and lens geometry.
+- View-only, no audio, no account, no cloud — direct LAN connection, portable, no installation.
 
-![主界面](docs/images/ui.png)
+![Main window](docs/images/ui.png)
 
-## 功能
+## Features
 
-- 自动发现：已连接设备 → mDNS 无线调试服务 → 上次连接的 IP → 局域网 5555 端口扫描
-- 自动连接 / 断线自动重连 / 头显关机不卡死
-- 单眼 16:9（推荐）、单眼 1:1、双眼三种画面模式
-- 画质三档：流畅 8 Mbps / 均衡 16 Mbps / 高清 30 Mbps；帧率 30 / 60 FPS
-- 全屏观看（F11 / Esc），全屏不强制置顶
-- 无边框窗口：按住任意空白处（或画面区域）即可拖动窗口，双击空白处最大化
-- 开机自动启动
-- 内置 `adb.exe` + `scrcpy 5.2`，不需要另外安装
-- 深浅主题跟随系统，玻璃面板实时模糊窗口后的内容
+- Auto discovery: connected devices → mDNS wireless debugging service → last connected IP → LAN port 5555 scan
+- Auto connect / auto reconnect on disconnect / no hang when the headset powers off
+- Three view modes: single-eye 16:9 (recommended), single-eye 1:1, both eyes
+- Three quality presets: Smooth 8 Mbps / Balanced 16 Mbps / High 30 Mbps; 30 / 60 FPS
+- Fullscreen viewing (F11 / Esc); fullscreen is not always-on-top
+- Frameless window: drag from any blank area (or the video area); double-click a blank area to maximize
+- Launch on Windows startup
+- Bundled `adb.exe` + `scrcpy 5.2` — nothing else to install
+- Light/dark theme follows the system; glass panels blur the content behind the window in real time
 
-## 下载（绿色版）
+## Download (portable)
 
-前往 [Releases](../../releases/tag/v1.1.0) 下载 `QuestMirror-v1.1.0-win-x64.zip`（或直接下载：[QuestMirror-v1.1.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.0/QuestMirror-v1.1.0-win-x64.zip)）：
+Go to [Releases](../../releases/tag/v1.1.0) and download `QuestMirror-v1.1.0-win-x64.zip` (direct link: [QuestMirror-v1.1.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.0/QuestMirror-v1.1.0-win-x64.zip)):
 
-1. 解压到任意文件夹（例如 `D:\QuestMirror`）。
-2. 双击 `QuestMirror.exe` 即可运行，无需安装，也无需任何运行时。
-3. 需要 Windows 10 / 11 x64。
+1. Extract to any folder (e.g. `D:\QuestMirror`).
+2. Double-click `QuestMirror.exe` — no installation and no runtime needed.
+3. Requires Windows 10 / 11 x64.
 
-> 首次运行如果 Windows 防火墙弹窗，请允许 `adb.exe` 访问专用网络（mDNS 自动发现需要）。
+> If Windows Firewall prompts on first run, allow `adb.exe` on private networks (needed for mDNS discovery).
 
-## 第一次使用
+## Getting started
 
-### 方式一：Oculus Wireless ADB（推荐，重启后也能一键开启）
+### Option 1: Oculus Wireless ADB (recommended — one tap after every reboot)
 
-Quest 重启后系统会自动关闭无线调试。可以装一个开源小工具 [Oculus Wireless ADB](https://github.com/thedroidgeek/oculus-wireless-adb)（MIT 协议）来一键开启：
+Quest turns wireless debugging off after a reboot. Install the open-source [Oculus Wireless ADB](https://github.com/thedroidgeek/oculus-wireless-adb) (MIT) to turn it on with one tap:
 
 ```bash
 adb install oculus-wireless-adb.apk
 adb shell pm grant tdg.oculuswirelessadb android.permission.WRITE_SECURE_SETTINGS
 ```
 
-之后每次重启：
+After each reboot:
 
-1. 戴上头显，在应用库（可能在“未知来源”）里打开 **Oculus Wireless ADB**。
-2. 打开开关 **Enable wireless ADB**。
-3. 电脑上的 **Quest 3 投屏** 会自动通过 mDNS 发现并连接（电脑的 ADB 密钥已授权过，不需要配对码）。
+1. Put on the headset and open **Oculus Wireless ADB** from the app library (possibly under "Unknown Sources").
+2. Turn on **Enable wireless ADB**.
+3. **Quest 3 Casting** on the PC discovers and connects via mDNS automatically (the PC's ADB key is already authorized, so no pairing code is needed).
 
-### 方式二：无线调试 + 配对码（不需要数据线）
+### Option 2: Wireless debugging + pairing code (no cable)
 
-1. 手机上打开 **Meta Horizon** App → 设备 → 头显设置 → 开发者模式 → 打开（需要免费的 Meta 开发者账号）。
-2. 戴上头显：设置 → 系统 → 开发者选项 → 调试 → **无线调试**。
-3. 打开“使用无线调试”，点“使用配对码配对设备”，头显会显示 6 位配对码。
-4. 在电脑软件里填配对码，点“配对并连接”（地址一般会自动发现，没发现就填头显上显示的 `IP:端口`）。
+1. On your phone, open the **Meta Horizon** app → Devices → Headset settings → Developer Mode → turn on (a free Meta developer account is required).
+2. On the headset: Settings → System → Developer → Wireless debugging.
+3. Turn on "Wireless debugging" and tap "Pair device with pairing code"; the headset shows a 6-digit code.
+4. Enter the code in the PC app and click "Pair and connect" (the address is usually discovered automatically; otherwise enter the `IP:port` shown on the headset).
 
-![配对](docs/images/pairing.png)
+![Pairing](docs/images/pairing.png)
 
-### 方式三：USB 线一次性开启（更省事）
+### Option 3: One-time USB setup (easiest)
 
-1. 用 USB-C 数据线把 Quest 3 连到电脑。
-2. 头显里弹出“允许 USB 调试”，点“允许”。
-3. 软件会自动检测到 USB 设备，开启无线调试并通过 WiFi 连接。
-4. 连接成功后拔掉数据线即可。
+1. Connect the Quest 3 to the PC with a USB-C data cable.
+2. Accept "Allow USB debugging" in the headset.
+3. The app detects the USB device, enables wireless debugging and connects over Wi-Fi.
+4. Unplug the cable once connected.
 
-## 设置
+## Settings
 
-![设置](docs/images/settings.png)
+![Settings](docs/images/settings.png)
 
-| 选项 | 说明 |
+| Option | Description |
 | --- | --- |
-| 画质 | 流畅 8 Mbps / 均衡 16 Mbps / 高清 30 Mbps |
-| 画面 | 单眼 16:9（推荐）/ 单眼 1:1 / 双眼 |
-| 帧率 | 30 / 60 FPS |
-| 开机自动启动 | 登录 Windows 后自动打开软件并连接 |
+| Quality | Smooth 8 Mbps / Balanced 16 Mbps / High 30 Mbps |
+| View | Single-eye 16:9 (recommended) / Single-eye 1:1 / Both eyes |
+| Frame rate | 30 / 60 FPS |
+| Launch at startup | Open the app and connect automatically after signing in to Windows |
 
-深色主题：
+Dark theme:
 
-![深色主题](docs/images/ui-dark.png)
+![Dark theme](docs/images/ui-dark.png)
 
-![深色设置](docs/images/settings-dark.png)
+![Dark settings](docs/images/settings-dark.png)
 
-## 常见问题
+## FAQ
 
-- **找不到头显**：确认头显和电脑在同一个 WiFi（最好都连 5GHz），头显处于唤醒状态，并且“无线调试”已打开（或 Oculus Wireless ADB 的开关已打开）。
-- **画面黑屏，但头显里正常**：这是 Horizon OS 74+ 上 scrcpy 的已知问题（[scrcpy#5913](https://github.com/Genymobile/scrcpy/issues/5913)）。软件连接时会自动执行 `setprop debug.oculus.guardian_pause 0` 缓解；如果仍然黑屏，**退出 Quest 浏览器**（浏览器会导致 scrcpy 黑屏），或按 Meta 键回到主界面/重新打开游戏，再点“重新扫描”。
-- **只有某个视频 App 黑屏（头显里能看）**：这是 DRM 版权保护视频（如云视听小电视/部分 B 站、爱奇艺内容），Android 会禁止截屏，scrcpy 无法投屏这类画面。退出该视频 App 或换非 DRM 内容即可恢复；可执行 `adb shell "dumpsys SurfaceFlinger | grep -c 'secure=true'"` 确认，结果大于 0 就是 DRM 保护。
-- **头显摘下来后电脑黑屏**：Quest 检测到未佩戴会自动黑屏，戴上头显即可恢复。
-- **配对失败**：确认配对码是头显当前显示的 6 位数字，且头显停留在“使用配对码配对设备”页面。配对码过期就关掉页面重新打开。
-- **画面卡顿/闪烁**：把画质调成“流畅”，或把帧率调成 30。
-- **画面是左右两个眼睛**：在设置里把“画面”改成“单眼 16:9”或“单眼 1:1”。
-- **画面拉伸**：检查头显显示尺寸是否被其他工具改过：`adb shell wm size` 应显示 `Physical size: 4128x2208` 且没有 `Override size`；如果有，执行 `adb shell wm size reset`。
-- **日志**：`%APPDATA%\QuestMirror\logs\app.log`（与 C# 版共用配置目录，设置可互通）。
+- **Headset not found**: make sure the headset and the PC are on the same Wi-Fi (5 GHz preferred), the headset is awake, and Wireless Debugging is on (or the Oculus Wireless ADB switch is on).
+- **Black screen while the headset looks fine**: known scrcpy issue on Horizon OS 74+ ([scrcpy#5913](https://github.com/Genymobile/scrcpy/issues/5913)). The app runs `setprop debug.oculus.guardian_pause 0` on connect to mitigate it; if it is still black, **close the Quest browser** (it makes scrcpy go black) or press the Meta button to return to the home screen / reopen the game, then click "Rescan".
+- **Only a certain video app is black (works in the headset)**: DRM-protected video (e.g. some Bilibili/iQIYI content). Android blocks screen capture for it, so scrcpy cannot mirror it. Exit the app or play non-DRM content; you can confirm with `adb shell "dumpsys SurfaceFlinger | grep -c 'secure=true'"` — a result greater than 0 means DRM protection.
+- **PC screen goes black when you take the headset off**: Quest blanks the display when not worn; put it back on to resume.
+- **Pairing fails**: make sure the code is the 6-digit code currently shown on the headset and that the headset stays on the "Pair device with pairing code" page. If the code expires, close and reopen the page.
+- **Stuttering / flicker**: set Quality to Smooth or Frame rate to 30.
+- **Picture shows both eyes side by side**: change View to Single-eye 16:9 or Single-eye 1:1 in Settings.
+- **Stretched picture**: check whether another tool changed the headset display size: `adb shell wm size` should show `Physical size: 4128x2208` with no `Override size`; if there is one, run `adb shell wm size reset`.
+- **Logs**: `%APPDATA%\QuestMirror\logs\app.log` (shared with the C# version, settings are compatible).
 
-## 工作原理
+## How it works
 
 ```
-Quest 3（无线调试 / ADB）
-   │  MediaProjection 采集 + MediaCodec 硬件编码 H.264
+Quest 3 (wireless debugging / ADB)
+   │  MediaProjection capture + MediaCodec hardware H.264 encoding
    ▼
-scrcpy-server（运行在头显上，通过 adb 通道传回）
-   │  WiFi / TCP
+scrcpy-server (runs on the headset, streamed back over the adb channel)
+   │  Wi-Fi / TCP
    ▼
-Windows：scrcpy.exe 解码 → 嵌入到本软件窗口显示
+Windows: scrcpy.exe decodes → embedded into the app window
 ```
 
-- 软件自带 `adb.exe`、`scrcpy.exe`、`scrcpy-server`（scrcpy 5.2），不需要另外安装。
-- 自动发现顺序：已连接的设备 → mDNS 无线调试服务 → 上次连接的 IP → 局域网 5555 端口扫描。
-- 画面裁剪参数来自 Quest 3 / Quest 3S 的实测屏幕几何（单眼 16:9 右眼：`1792:1008:2200:600`，旋转 `-22°`）。
-- 界面用 Windows 自带的合成器（`Windows.UI.Composition`）做玻璃、阴影和弹簧动画，Direct2D / DirectWrite 在 CPU 上绘制文字和控件；scrcpy 窗口作为无边框顶层窗口嵌入并跟随主窗口移动/缩放/全屏。
+- The app bundles `adb.exe`, `scrcpy.exe` and `scrcpy-server` (scrcpy 5.2) — nothing else to install.
+- Discovery order: connected devices → mDNS wireless debugging service → last connected IP → LAN port 5555 scan.
+- Crop parameters come from measured Quest 3 / Quest 3S screen geometry (single-eye 16:9 right eye: `1792:1008:2200:600`, rotation `-22°`).
+- The UI uses the Windows compositor (`Windows.UI.Composition`) for glass, shadows and spring animations, while Direct2D / DirectWrite draw text and controls on the CPU; the scrcpy window is embedded as a frameless top-level window that follows the main window when moved, resized or fullscreened.
 
-## 从源码构建
+## Build from source
 
-需要 Rust 工具链（rustup，stable，目标 `x86_64-pc-windows-gnu` 或 `x86_64-pc-windows-msvc` 均可）：
+Requires a Rust toolchain (rustup, stable; `x86_64-pc-windows-gnu` or `x86_64-pc-windows-msvc` both work):
 
 ```powershell
-# 开发构建
+# Development build
 cargo build
 
-# 生成绿色版压缩包（exe + scrcpy 运行时）
+# Build the portable zip (exe + scrcpy runtime)
 pwsh -File build.ps1 -Version 1.1.0
 ```
 
-输出：`dist\QuestMirror-v1.1.0-win-x64.zip`。
+Output: `dist\QuestMirror-v1.1.0-win-x64.zip`.
 
-开发辅助参数：
+Developer flags:
 
-- `QuestMirror.exe --version`：输出版本号。
-- `QuestMirror.exe --selftest`：运行解析/参数自测，结果写到 exe 同目录的 `selftest.txt`。
-- `QuestMirror.exe --demo-video`：不连头显，用内置演示画面预览视频视图。
+- `QuestMirror.exe --version`: print the version.
+- `QuestMirror.exe --selftest`: run parsing/argument self-tests and write `selftest.txt` next to the exe.
+- `QuestMirror.exe --demo-video`: preview the video view with a built-in demo picture, without a headset.
 
-## 目录结构
+## Repository layout
 
 ```
 rust/
 ├─ Cargo.toml
 ├─ src/
-│  ├─ main.rs         入口 / 单实例 / DPI / --selftest / --demo-video
-│  ├─ app.rs          主界面状态、布局、事件、主题、设置面板、文本输入
-│  ├─ window.rs       Win32 窗口、无边框命中测试、缩放、定时器、事件队列
-│  ├─ gfx.rs          Windows.UI.Composition + Direct2D WARP 绘制表面
-│  ├─ painter.rs      Direct2D / DirectWrite 绘制（圆角矩形、渐变、文字、图标）
-│  ├─ glass.rs        玻璃岛（实时背景模糊、饱和度、阴影、描边、弹簧）
-│  ├─ effect.rs       自定义 IGraphicsEffect（模糊 / 饱和度）
-│  ├─ motion.rs       弹簧与动画
-│  ├─ color.rs        深浅主题配色
-│  ├─ rect.rs         矩形工具
-│  ├─ widgets.rs      胶囊按钮、输入框、分段选择、开关、状态胶囊、进度条
-│  ├─ msg.rs          后台消息
-│  ├─ adb.rs          adb 命令封装与输出解析
-│  ├─ discovery.rs    自动发现 / 配对 / 局域网扫描
-│  ├─ scrcpy.rs       启动 scrcpy、裁剪参数、窗口嵌入与跟随
-│  ├─ config.rs       配置、日志、开机自启
-│  └─ selftest.rs     解析自测
-├─ build.ps1          打包绿色版脚本
-├─ docs/images/       界面截图
-└─ runtime/scrcpy/    随软件分发的 adb + scrcpy 5.2
+│  ├─ main.rs         Entry point / single instance / DPI / --selftest / --demo-video
+│  ├─ app.rs          Main UI state, layout, events, theme, settings panel, text input
+│  ├─ window.rs       Win32 window, frameless hit testing, resize, timer, event queue
+│  ├─ gfx.rs          Windows.UI.Composition + Direct2D WARP drawing surfaces
+│  ├─ painter.rs      Direct2D / DirectWrite drawing (rounded rects, gradients, text, icons)
+│  ├─ glass.rs        Glass islands (live backdrop blur, saturation, shadow, rim, springs)
+│  ├─ effect.rs       Custom IGraphicsEffect (blur / saturation)
+│  ├─ motion.rs       Springs and animations
+│  ├─ color.rs        Light/dark palettes
+│  ├─ rect.rs         Rectangle helpers
+│  ├─ widgets.rs      Pill buttons, text fields, segmented control, toggle, status pill, progress bar
+│  ├─ msg.rs          Background messages
+│  ├─ adb.rs          adb wrapper and output parsing
+│  ├─ discovery.rs    Auto discovery / pairing / LAN scan
+│  ├─ scrcpy.rs       Launch scrcpy, crop args, window embedding and tracking
+│  ├─ config.rs       Config, logs, auto-start
+│  └─ selftest.rs     Parsing self-tests
+├─ build.ps1          Portable packaging script
+├─ docs/images/       Screenshots
+└─ runtime/scrcpy/    adb + scrcpy 5.2 bundled with the app
 ```
 
-## 致谢
+## Credits
 
-- [scrcpy](https://github.com/Genymobile/scrcpy)（Apache-2.0）：投屏核心
-- [Android platform-tools](https://developer.android.com/tools/releases/platform-tools)：adb
-- [Oculus Wireless ADB](https://github.com/thedroidgeek/oculus-wireless-adb)（MIT）：头显端一键开启无线调试
-- 界面风格参考 [Smooth](https://github.com/fursonek/smooth)（GPL-3.0，仅借鉴视觉与交互风格，未复制其代码）
+- [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0): casting core
+- [Android platform-tools](https://developer.android.com/tools/releases/platform-tools): adb
+- [Oculus Wireless ADB](https://github.com/thedroidgeek/oculus-wireless-adb) (MIT): one-tap wireless debugging on the headset
+- UI inspired by [Smooth](https://github.com/fursonek/smooth) (GPL-3.0; visual and interaction style only, no code copied)
 
-## 免责声明
+## Disclaimer
 
-本项目与 Meta 无关，仅用于投屏自己的设备。受 DRM / `FLAG_SECURE` 保护的内容无法被截屏，这是 Android 系统机制。
+This project is not affiliated with Meta. Use it only to cast your own device. Content protected by DRM / `FLAG_SECURE` cannot be captured — that is an Android platform mechanism.
 
-## 许可证
+## License
 
 [MIT](LICENSE)
