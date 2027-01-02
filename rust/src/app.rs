@@ -5,7 +5,7 @@ use crate::discovery::{self, DiscoveryResult};
 use crate::gfx::{Gfx, Layer};
 use crate::glass::{fade, ui_color, Backdrop, Glass, GlassStyle, Shape};
 use crate::motion::Motion;
-use crate::msg::Msg;
+use crate::msg::{self, Msg};
 use crate::painter::{Align, TextStyle};
 use crate::rect::{rect, Rect};
 use crate::scrcpy::ScrcpyLauncher;
@@ -992,7 +992,7 @@ impl App {
     }
 
     fn start_search(&mut self) {
-        self.gen += 1;
+        self.gen = self.gen.wrapping_add(1);
         let gen = self.gen;
         self.cancel.store(true, Ordering::Relaxed);
         let cancel = Arc::new(AtomicBool::new(false));
@@ -1027,6 +1027,11 @@ impl App {
     }
 
     fn start_mirror(&mut self, result: DiscoveryResult) {
+        if self.closing {
+            return;
+        }
+        self.gen = self.gen.wrapping_add(1);
+        let gen = self.gen;
         self.current = Some(result.clone());
         self.cfg.last_ip = result.ip.clone();
         self.cfg.save();
@@ -1044,23 +1049,27 @@ impl App {
         let cfg = self.cfg.clone();
         std::thread::spawn(move || {
             let _ = adb::run(&["-s", &serial, "shell", "setprop debug.oculus.guardian_pause 0"], 5000);
-            let _ = tx.send(Msg::LaunchScrcpy(serial, model, cfg));
+            let _ = tx.send(Msg::LaunchScrcpy(gen, serial, model, cfg));
             window::wake(wake);
         });
     }
 
-    fn launch_scrcpy(&mut self, serial: String, model: String, cfg: AppConfig) {
-        if let Err(e) = self.launcher.start(&serial, &model, &cfg) {
-            self.mirroring = false;
-            self.view = View::Onboarding;
-            self.set_status("启动失败", StatusKind::Error);
-            self.search_text = format!("启动投屏失败：{}", e);
-            self.log(&format!("启动 scrcpy 失败：{}", e));
-            let _ = self.relayout(true);
-            self.watch_last = Instant::now();
+    fn launch_scrcpy(&mut self, gen: u64, serial: String, model: String, cfg: AppConfig) {
+        if gen != self.gen || !self.mirroring || self.closing {
             return;
         }
-        self.update_video_position();
+        match self.launcher.start(&serial, &model, &cfg) {
+            Ok(()) => self.update_video_position(),
+            Err(e) => {
+                self.mirroring = false;
+                self.view = View::Onboarding;
+                self.set_status("启动失败", StatusKind::Error);
+                self.search_text = format!("启动投屏失败：{}", e);
+                self.log(&format!("启动 scrcpy 失败：{}", e));
+                let _ = self.relayout(true);
+                self.watch_last = Instant::now();
+            }
+        }
     }
 
     fn on_scrcpy_exited(&mut self) {
@@ -1068,7 +1077,8 @@ impl App {
             return;
         }
         self.mirroring = false;
-        self.launcher.stop();
+        let _ = self.launcher.stop();
+        let gen = self.gen;
         if self.fullscreen {
             self.toggle_fullscreen();
         }
@@ -1080,7 +1090,7 @@ impl App {
         let wake = self.hwnd.0 as isize;
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(1500));
-            let _ = tx.send(Msg::SearchAgain);
+            let _ = tx.send(Msg::SearchAgain(gen));
             window::wake(wake);
         });
     }
@@ -1133,7 +1143,7 @@ impl App {
     }
 
     fn watch_tick(&mut self) {
-        if self.watch_busy || self.mirroring || self.pairing_busy || self.usb_busy || self.settings_open || self.view != View::Onboarding {
+        if self.closing || self.watch_busy || self.mirroring || self.pairing_busy || self.usb_busy || self.settings_open || self.view != View::Onboarding {
             return;
         }
         self.watch_busy = true;
@@ -1145,15 +1155,15 @@ impl App {
         std::thread::spawn(move || {
             let services = adb::mdns();
             if let Some(p) = services.iter().find(|s| s.kind.contains("_adb-tls-pairing")) {
-                let _ = tx.send(Msg::WatchPairing(format!("{}:{}", p.host, p.port)));
+                let _ = tx.send(Msg::WatchPairing(gen, format!("{}:{}", p.host, p.port)));
                 window::wake(wake);
             }
             if let Some(c) = services.iter().find(|s| s.kind.contains("_adb-tls-connect")) {
                 let host_port = format!("{}:{}", c.host, c.port);
                 if adb::connect(&host_port) {
                     if let Some(model) = adb::verify_quest(&host_port) {
-                        let _ = tx.send(Msg::WatchConnect(DiscoveryResult { serial: host_port, model, ip: c.host.clone(), via_usb: false }));
-                        let _ = tx.send(Msg::WatchDone);
+                        let _ = tx.send(Msg::WatchConnect(gen, DiscoveryResult { serial: host_port, model, ip: c.host.clone(), via_usb: false }));
+                        let _ = tx.send(Msg::WatchDone(gen));
                         window::wake(wake);
                         return;
                     }
@@ -1162,8 +1172,8 @@ impl App {
             if manual.contains(':') && adb::connect(&manual) {
                 if let Some(model) = adb::verify_quest(&manual) {
                     let ip = manual.split(':').next().unwrap_or("").to_string();
-                    let _ = tx.send(Msg::WatchConnect(DiscoveryResult { serial: manual.clone(), model, ip, via_usb: false }));
-                    let _ = tx.send(Msg::WatchDone);
+                    let _ = tx.send(Msg::WatchConnect(gen, DiscoveryResult { serial: manual.clone(), model, ip, via_usb: false }));
+                    let _ = tx.send(Msg::WatchDone(gen));
                     window::wake(wake);
                     return;
                 }
@@ -1172,12 +1182,12 @@ impl App {
             if let Some(usb) = devices.iter().find(|d| !d.serial.contains(':') && d.state == "device") {
                 let model = if usb.model.is_empty() { adb::model(&usb.serial) } else { usb.model.clone() };
                 if adb::is_quest_model(&model) {
-                    let _ = tx.send(Msg::WatchUsbHint("检测到 USB 连接的 Quest，正在开启无线调试…".into()));
+                    let _ = tx.send(Msg::WatchUsbHint(gen, "检测到 USB 连接的 Quest，正在开启无线调试…".into()));
                     window::wake(wake);
                     adb::tcpip(&usb.serial, 5555);
                     let ip = adb::wifi_ip(&usb.serial);
                     if !ip.is_empty() {
-                        let _ = tx.send(Msg::WatchUsbHint(format!("正在通过 WiFi 连接 {}…（头显里如弹出“允许无线调试”，请点允许）", ip)));
+                        let _ = tx.send(Msg::WatchUsbHint(gen, format!("正在通过 WiFi 连接 {}…（头显里如弹出“允许无线调试”，请点允许）", ip)));
                         window::wake(wake);
                         let host_port = format!("{}:5555", ip);
                         for _ in 0..6 {
@@ -1186,8 +1196,8 @@ impl App {
                             }
                             if adb::connect(&host_port) {
                                 if let Some(wm) = adb::verify_quest(&host_port) {
-                                    let _ = tx.send(Msg::WatchConnect(DiscoveryResult { serial: host_port, model: wm, ip: ip.clone(), via_usb: false }));
-                                    let _ = tx.send(Msg::WatchDone);
+                                    let _ = tx.send(Msg::WatchConnect(gen, DiscoveryResult { serial: host_port, model: wm, ip: ip.clone(), via_usb: false }));
+                                    let _ = tx.send(Msg::WatchDone(gen));
                                     window::wake(wake);
                                     return;
                                 }
@@ -1195,14 +1205,13 @@ impl App {
                             std::thread::sleep(Duration::from_millis(1000));
                         }
                     }
-                    let _ = tx.send(Msg::WatchUsbResult(Some(DiscoveryResult { serial: usb.serial.clone(), model, ip, via_usb: true })));
+                    let _ = tx.send(Msg::WatchUsbResult(gen, Some(DiscoveryResult { serial: usb.serial.clone(), model, ip, via_usb: true })));
                 }
             } else if devices.iter().any(|d| d.state == "unauthorized") {
-                let _ = tx.send(Msg::WatchUsbHint("请在头显里点“允许 USB 调试”。".into()));
+                let _ = tx.send(Msg::WatchUsbHint(gen, "请在头显里点“允许 USB 调试”。".into()));
             }
-            let _ = tx.send(Msg::WatchDone);
+            let _ = tx.send(Msg::WatchDone(gen));
             window::wake(wake);
-            let _ = gen;
         });
     }
 
@@ -1242,13 +1251,15 @@ impl App {
         if save && self.mirroring {
             if let Some(result) = self.current.clone() {
                 self.mirroring = false;
-                self.launcher.stop();
+                let _ = self.launcher.stop();
+                self.gen = self.gen.wrapping_add(1);
+                let gen = self.gen;
                 let tx = self.tx.clone();
                 let wake = self.hwnd.0 as isize;
                 let cfg = self.cfg.clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_millis(300));
-                    let _ = tx.send(Msg::LaunchScrcpy(result.serial, result.model, cfg));
+                    let _ = tx.send(Msg::LaunchScrcpy(gen, result.serial, result.model, cfg));
                     window::wake(wake);
                 });
             }
@@ -1333,7 +1344,7 @@ impl App {
         }
         self.closing = true;
         self.cancel.store(true, Ordering::Relaxed);
-        self.launcher.stop();
+        let _ = self.launcher.stop();
         unsafe {
             let _ = DestroyWindow(self.hwnd);
         }
@@ -1566,6 +1577,9 @@ impl App {
     }
 
     fn on_msg(&mut self, msg: Msg) {
+        if self.closing {
+            return;
+        }
         match msg {
             Msg::SearchProgress(gen, text) => {
                 if gen == self.gen {
@@ -1612,35 +1626,51 @@ impl App {
                     }
                 }
             }
-            Msg::WatchPairing(endpoint) => {
-                if endpoint != self.last_pairing_endpoint {
+            Msg::WatchPairing(gen, endpoint) => {
+                if msg::is_current(gen, self.gen) && endpoint != self.last_pairing_endpoint {
                     self.last_pairing_endpoint = endpoint.clone();
                     self.pair_hint = format!("已发现配对服务：{}。请填头显上的 6 位配对码。", endpoint);
                     let _ = self.relayout(false);
                 }
             }
-            Msg::WatchConnect(result) => {
-                if self.view == View::Onboarding && !self.mirroring {
+            Msg::WatchConnect(gen, result) => {
+                if msg::is_current(gen, self.gen) && self.view == View::Onboarding && !self.mirroring && !self.settings_open {
                     self.start_mirror(result);
                 }
             }
-            Msg::WatchUsbHint(text) => {
-                self.usb_hint = text;
-                let _ = self.relayout(false);
+            Msg::WatchUsbHint(gen, text) => {
+                if msg::is_current(gen, self.gen) {
+                    self.usb_hint = text;
+                    let _ = self.relayout(false);
+                }
             }
-            Msg::WatchUsbResult(result) => {
-                self.usb_busy = false;
-                if let Some(r) = result {
-                    if self.view == View::Onboarding && !self.mirroring {
-                        self.start_mirror(r);
+            Msg::WatchUsbResult(gen, result) => {
+                if msg::is_current(gen, self.gen) {
+                    self.usb_busy = false;
+                    if let Some(r) = result {
+                        if self.view == View::Onboarding && !self.mirroring && !self.settings_open {
+                            self.start_mirror(r);
+                        }
                     }
                 }
             }
-            Msg::WatchDone => self.watch_busy = false,
-            Msg::ScrcpyLog(text) => self.log(&text),
-            Msg::ScrcpyExited => self.on_scrcpy_exited(),
-            Msg::EmbedFound(hwnd) => {
-                if !self.mirroring {
+            Msg::WatchDone(gen) => {
+                if msg::is_current(gen, self.gen) {
+                    self.watch_busy = false;
+                }
+            }
+            Msg::ScrcpyLog(gen, text) => {
+                if gen == self.launcher.generation() {
+                    self.log(&text);
+                }
+            }
+            Msg::ScrcpyExited(gen) => {
+                if gen == self.launcher.generation() {
+                    self.on_scrcpy_exited();
+                }
+            }
+            Msg::EmbedFound(gen, hwnd) => {
+                if gen != self.launcher.generation() || !self.mirroring {
                     return;
                 }
                 let l = self.layout;
@@ -1658,16 +1688,20 @@ impl App {
                     self.log("scrcpy 窗口无响应，跳过嵌入");
                 }
             }
-            Msg::EmbedTimeout => {
-                if self.mirroring && !self.launcher.embedded() {
+            Msg::EmbedTimeout(gen) => {
+                if gen == self.launcher.generation() && self.mirroring && !self.launcher.embedded() {
                     self.embed_timeout = true;
                     let l = self.layout;
                     let pal = self.pal.clone();
                     let _ = self.paint_video(&l, &pal);
                 }
             }
-            Msg::LaunchScrcpy(serial, model, cfg) => self.launch_scrcpy(serial, model, cfg),
-            Msg::SearchAgain => self.start_search(),
+            Msg::LaunchScrcpy(gen, serial, model, cfg) => self.launch_scrcpy(gen, serial, model, cfg),
+            Msg::SearchAgain(gen) => {
+                if msg::is_current(gen, self.gen) && !self.mirroring {
+                    self.start_search();
+                }
+            },
         }
     }
 

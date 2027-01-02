@@ -56,6 +56,14 @@ internal static class SelfTest
         var argsQ3s = ScrcpyLauncher.BuildArgs("192.168.1.50:5555", "Quest 3S", new AppConfig { ViewMode = "eye169" });
         Check("args crop q3s", string.Join(" ", argsQ3s).Contains("--crop=1680:946:62:456"));
 
+        var argsFirst = string.Join(" ", ScrcpyLauncher.BuildArgs("serial", "Quest 3", cfg, "QuestMirrorVideo-A"));
+        var argsSecond = string.Join(" ", ScrcpyLauncher.BuildArgs("serial", "Quest 3", cfg, "QuestMirrorVideo-B"));
+        Check("window session titles differ", argsFirst != argsSecond);
+        Check("window title passed", argsFirst.Contains("--window-title=QuestMirrorVideo-A"));
+        Check("owned window allowed", ScrcpyLauncher.OwnsProcessWindow(101, 101));
+        Check("foreign window denied", !ScrcpyLauncher.OwnsProcessWindow(999, 101));
+        Check("invalid window denied", !ScrcpyLauncher.OwnsProcessWindow(0, 101) && !ScrcpyLauncher.OwnsProcessWindow(101, 0));
+        Check("ADB cancellation is bounded", TestAdbCancellation());
         var outPath = Path.Combine(AppContext.BaseDirectory, "selftest.txt");
         sb.AppendLine(failed == 0 ? "ALL PASSED" : $"FAILED: {failed}");
         try
@@ -66,5 +74,24 @@ internal static class SelfTest
         {
         }
         Environment.ExitCode = failed == 0 ? 0 : 1;
+    }
+
+    private static bool TestAdbCancellation()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            _ = Adb.RunAsync("track-devices", 30000, cts.Token).GetAwaiter().GetResult();
+            return false;
+        }
+        catch (OperationCanceledException)
+        {
+            return sw.Elapsed < TimeSpan.FromSeconds(5);
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

@@ -233,6 +233,11 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             WM_TIMER => {
                 push(Ev::Tick);
             }
+            WM_DESTROY => {
+                let _ = KillTimer(Some(h), 1);
+                PostQuitMessage(0);
+                return LRESULT(0);
+            }
             WM_CLOSE => {
                 push(Ev::Close);
                 return LRESULT(0);

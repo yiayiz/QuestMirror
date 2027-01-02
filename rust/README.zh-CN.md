@@ -2,9 +2,9 @@
 
 **中文** | [English](README.md)
 
-把 **Meta Quest 3 / Quest 3S** 的画面通过 WiFi 投到 Windows 电脑上的轻量小工具。这是 QuestMirror 的 **Rust 重写版**（当前版本 v1.1.0）：功能与 C# 版保持一致，界面换成玻璃岛屿风格（参考 [Smooth](https://github.com/fursonek/smooth) 的视觉与交互），单文件 exe 约 650 KB。
+把 **Meta Quest 3 / Quest 3S** 的画面通过 WiFi 投到 Windows 电脑上的轻量小工具。这是 QuestMirror 的 **Rust 重写版**（当前版本 v1.1.1）：功能与 C# 版保持一致，界面换成玻璃岛屿风格（参考 [Smooth](https://github.com/fursonek/smooth) 的视觉与交互），单文件 exe 约 650 KB。
 
-> 本目录是仓库里的 Rust 版；C# 版（v1.0.0）在仓库根目录，两个版本的总览见 [根目录 README](../README.zh-CN.md)。
+> 本目录是仓库里的 Rust 版；C# 版（v1.1.1）在仓库根目录，两个版本的总览见 [根目录 README](../README.zh-CN.md)。
 
 - Quest 端**不需要安装任何投屏 App**，只需要打开开发者模式和无线调试（或装一个开源小工具 Oculus Wireless ADB 一键开启）。
 - Windows 端打开软件后自动查找头显、自动连接、自动出画面；头显关机/重启后自动重连。
@@ -27,7 +27,7 @@
 
 ## 下载（绿色版）
 
-前往 [Releases](../../releases/tag/v1.1.0) 下载 `QuestMirror-v1.1.0-win-x64.zip`（或直接下载：[QuestMirror-v1.1.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.0/QuestMirror-v1.1.0-win-x64.zip)）：
+前往 [Releases](../../releases/tag/v1.1.1) 下载 `QuestMirror-v1.1.1-win-x64.zip`（或直接下载：[QuestMirror-v1.1.1-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.1/QuestMirror-v1.1.1-win-x64.zip)）：
 
 1. 解压到任意文件夹（例如 `D:\QuestMirror`）。
 2. 双击 `QuestMirror.exe` 即可运行，无需安装，也无需任何运行时。
@@ -123,10 +123,10 @@ Windows：scrcpy.exe 解码 → 嵌入到本软件窗口显示
 cargo build
 
 # 生成绿色版压缩包（exe + scrcpy 运行时）
-pwsh -File build.ps1 -Version 1.1.0
+pwsh -File build.ps1 -Version 1.1.1
 ```
 
-输出：`dist\QuestMirror-v1.1.0-win-x64.zip`。
+输出：`dist\QuestMirror-v1.1.1-win-x64.zip`。
 
 开发辅助参数：
 

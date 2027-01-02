@@ -15,26 +15,26 @@
 
 | 版本 | 技术栈 | 界面 | 绿色版大小 | 下载 |
 | --- | --- | --- | --- | --- |
-| **Rust 版 v1.1.0**（推荐） | Rust + Windows.UI.Composition + Direct2D | 玻璃岛屿风格：悬浮玻璃顶栏、胶囊按钮、弹簧动画、深浅主题跟随系统 | 11.3 MB（exe 约 650 KB） | [QuestMirror-v1.1.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.0/QuestMirror-v1.1.0-win-x64.zip) |
-| **C# 版 v1.0.0** | C# .NET 8 WinForms | 经典浅色圆角卡片界面 | 72 MB（自包含 .NET 单文件） | [QuestMirror-v1.0.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.0.0/QuestMirror-v1.0.0-win-x64.zip) |
+| **Rust 版 v1.1.1**（推荐） | Rust + Windows.UI.Composition + Direct2D | 玻璃岛屿风格：悬浮玻璃顶栏、胶囊按钮、弹簧动画、深浅主题跟随系统 | 11.4 MB（exe 约 650 KB） | [QuestMirror-v1.1.1-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.1/QuestMirror-v1.1.1-win-x64.zip) |
+| **C# 版 v1.1.1** | C# .NET 8 WinForms | 经典浅色圆角卡片界面 | 72 MB（便携目录版，自带 .NET 运行时） | [QuestMirror-csharp-v1.1.1-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.1/QuestMirror-csharp-v1.1.1-win-x64.zip) |
 
 两个版本共用同一个配置目录 `%APPDATA%\QuestMirror`，设置和日志互通，可以随时换用。
 
 ## 两个版本的区别
 
-| | Rust 版 v1.1.0 | C# 版 v1.0.0 |
+| | Rust 版 v1.1.1 | C# 版 v1.1.1 |
 | --- | --- | --- |
 | 源码位置 | [`rust/`](rust/) | 仓库根目录（`*.cs`） |
 | 投屏功能 | 自动发现 / 自动重连 / 配对 / USB 开启 / 裁剪 / 全屏 / 自启 | 同左 |
 | 界面 | 玻璃岛屿、胶囊、弹簧动画、深浅主题、实时背景模糊 | 浅色圆角卡片 |
 | 窗口 | 无边框，按住任意空白处或画面即可拖动；全屏不置顶 | 系统标题栏 |
-| 体积 | exe 约 650 KB，压缩包 11.3 MB | 自包含单文件，压缩包 72 MB |
+| 体积 | exe 约 650 KB，压缩包 11.4 MB | 自包含便携目录，压缩包 72 MB |
 | 运行时依赖 | 无（Windows 10/11 自带组件） | 无（已打包 .NET 运行时） |
 | 内存占用 | 私有内存约 55 MB | 约 100 MB 级 |
 
 ## 界面
 
-Rust 版（v1.1.0）：
+Rust 版（v1.1.1）：
 
 ![Rust 版主界面](rust/docs/images/ui.png)
 
@@ -42,7 +42,7 @@ Rust 版（v1.1.0）：
 
 ![Rust 版设置](rust/docs/images/settings.png)
 
-C# 版（v1.0.0）：
+C# 版（v1.1.1）：
 
 ![C# 版主界面](docs/images/ui.png)
 
@@ -146,10 +146,10 @@ Windows：scrcpy.exe 解码 → 嵌入到本软件窗口显示
 cd rust
 cargo build --release
 # 生成绿色版压缩包（exe + scrcpy 运行时）
-pwsh -File build.ps1 -Version 1.1.0
+pwsh -File build.ps1 -Version 1.1.1
 ```
 
-输出：`rust\dist\QuestMirror-v1.1.0-win-x64.zip`。详见 [rust/README.zh-CN.md](rust/README.zh-CN.md)。
+输出：`rust\dist\QuestMirror-v1.1.1-win-x64.zip`。详见 [rust/README.zh-CN.md](rust/README.zh-CN.md)。
 
 ### C# 版（仓库根目录）
 
@@ -159,11 +159,11 @@ pwsh -File build.ps1 -Version 1.1.0
 # 开发构建
 dotnet build -c Release
 
-# 生成绿色版压缩包（自包含单文件 + scrcpy 运行时）
-pwsh -File build.ps1 -Version 1.0.0
+# 生成绿色版压缩包（自包含便携目录 + scrcpy 运行时）
+pwsh -File build.ps1 -Version 1.1.1
 ```
 
-输出：`dist\QuestMirror-v1.0.0-win-x64.zip`。
+输出：`dist\QuestMirror-csharp-v1.1.1-win-x64.zip`。
 
 ## 目录结构
 
@@ -186,7 +186,7 @@ QuestMirror/
 ├─ build.ps1             C# 版打包脚本
 ├─ docs/images/          C# 版界面截图
 ├─ runtime/scrcpy/       C# 版随软件分发的 adb + scrcpy 5.2
-└─ rust/                 Rust 版（v1.1.0）
+└─ rust/                 Rust 版（v1.1.1）
    ├─ Cargo.toml
    ├─ src/               源码（app / window / gfx / glass / painter / adb / discovery / scrcpy …）
    ├─ build.ps1          Rust 版打包脚本
@@ -201,7 +201,8 @@ QuestMirror/
 | 版本 | 主要更新 | 下载 |
 | --- | --- | --- |
 | [v1.0.0（C# 版）](https://github.com/yiayiz/QuestMirror/releases/tag/v1.0.0) | 首个版本：C# WinForms 界面，自动发现 / 自动重连 / 配对 / USB 开启 / 单眼 16:9 裁剪 / 全屏 / 开机自启 | [QuestMirror-v1.0.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.0.0/QuestMirror-v1.0.0-win-x64.zip) |
-| [v1.1.0（Rust 版）](https://github.com/yiayiz/QuestMirror/releases/tag/v1.1.0)（最新） | Rust 重写版：玻璃岛屿界面、弹簧动画、深浅主题；无边框窗口按住任意空白处或画面即可拖动；全屏不置顶；界面与 `--version` 显示版本号；修复视频视图下设置面板被视频窗口遮挡 | [QuestMirror-v1.1.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.0/QuestMirror-v1.1.0-win-x64.zip) |
+| [v1.1.0（Rust 版）](https://github.com/yiayiz/QuestMirror/releases/tag/v1.1.0) | Rust 重写版：玻璃岛屿界面、弹簧动画、深浅主题；无边框窗口按住任意空白处或画面即可拖动；全屏不置顶；界面与 `--version` 显示版本号；修复视频视图下设置面板被视频窗口遮挡 | [QuestMirror-v1.1.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.0/QuestMirror-v1.1.0-win-x64.zip) |
+| [v1.1.1（Rust + C#）](https://github.com/yiayiz/QuestMirror/releases/tag/v1.1.1)（最新） | 修复退出与旧任务干扰；校验 scrcpy 窗口归属，避免嵌入旧窗口或错误窗口；Rust 优先使用硬件渲染，保留 WARP 回退；改进发现流程取消和 WiFi 地址解析 | [Rust ZIP](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.1/QuestMirror-v1.1.1-win-x64.zip) · [C# ZIP](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.1/QuestMirror-csharp-v1.1.1-win-x64.zip) |
 
 ## 致谢
 

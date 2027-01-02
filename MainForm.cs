@@ -549,7 +549,7 @@ public sealed class MainForm : Form
             if (cts.IsCancellationRequested) return;
             if (result != null)
             {
-                await StartMirrorAsync(result);
+                await StartMirrorAsync(result, cts.Token);
                 return;
             }
         }
@@ -571,8 +571,9 @@ public sealed class MainForm : Form
         _watchTimer.Start();
     }
 
-    private async Task StartMirrorAsync(DiscoveryResult result)
+    private async Task StartMirrorAsync(DiscoveryResult result, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         _watchTimer.Stop();
         _current = result;
         _cfg.LastIp = result.Ip;
@@ -589,8 +590,15 @@ public sealed class MainForm : Form
 
         try
         {
-            await Adb.RunAsync($"-s {result.Serial} shell setprop debug.oculus.guardian_pause 0", 5000);
+            await Adb.RunAsync($"-s {result.Serial} shell setprop debug.oculus.guardian_pause 0", 5000, ct);
+            ct.ThrowIfCancellationRequested();
             _launcher.Start(result.Serial, result.Model, _cfg, _videoPanel);
+        }
+        catch (OperationCanceledException)
+        {
+            _mirroring = false;
+            _resizeTimer.Stop();
+            return;
         }
         catch (Exception ex)
         {
@@ -659,7 +667,7 @@ public sealed class MainForm : Form
         _watchBusy = true;
         try
         {
-            var services = await Adb.MdnsAsync();
+            var services = await Adb.MdnsAsync(cts.Token);
             var pairing = services.FirstOrDefault(s => s.Type.Contains("_adb-tls-pairing", StringComparison.Ordinal));
             if (pairing != null)
             {
@@ -675,12 +683,12 @@ public sealed class MainForm : Form
             if (connect != null)
             {
                 var hostPort = $"{connect.Host}:{connect.Port}";
-                if (await Adb.ConnectAsync(hostPort))
+                if (await Adb.ConnectAsync(hostPort, cts.Token))
                 {
-                    var model = await Adb.VerifyQuestAsync(hostPort);
+                    var model = await Adb.VerifyQuestAsync(hostPort, cts.Token);
                     if (model != null)
                     {
-                        await StartMirrorAsync(new DiscoveryResult(hostPort, model, connect.Host, false));
+                        await StartMirrorAsync(new DiscoveryResult(hostPort, model, connect.Host, false), cts.Token);
                         return;
                     }
                 }
@@ -689,22 +697,22 @@ public sealed class MainForm : Form
             var manual = _pairAddr.Text.Trim();
             if (manual.Contains(':'))
             {
-                if (await Adb.ConnectAsync(manual))
+                if (await Adb.ConnectAsync(manual, cts.Token))
                 {
-                    var manualModel = await Adb.VerifyQuestAsync(manual);
+                    var manualModel = await Adb.VerifyQuestAsync(manual, cts.Token);
                     if (manualModel != null)
                     {
-                        await StartMirrorAsync(new DiscoveryResult(manual, manualModel, manual.Split(':')[0], false));
+                        await StartMirrorAsync(new DiscoveryResult(manual, manualModel, manual.Split(':')[0], false), cts.Token);
                         return;
                     }
                 }
             }
 
-            var devices = await Adb.DevicesAsync();
+            var devices = await Adb.DevicesAsync(cts.Token);
             var usb = devices.FirstOrDefault(d => !d.Serial.Contains(':') && d.State == "device");
             if (usb != null)
             {
-                var model = string.IsNullOrEmpty(usb.Model) ? await Adb.ModelAsync(usb.Serial) : usb.Model;
+                var model = string.IsNullOrEmpty(usb.Model) ? await Adb.ModelAsync(usb.Serial, cts.Token) : usb.Model;
                 if (Adb.IsQuestModel(model))
                 {
                     _usbBusy = true;
@@ -713,7 +721,7 @@ public sealed class MainForm : Form
                         var result = await ConnectViaUsbAsync(usb, model, cts.Token);
                         if (result != null)
                         {
-                            await StartMirrorAsync(result);
+                            await StartMirrorAsync(result, cts.Token);
                             return;
                         }
                     }
@@ -744,8 +752,8 @@ public sealed class MainForm : Form
     private async Task<DiscoveryResult?> ConnectViaUsbAsync(AdbDevice usb, string model, CancellationToken ct)
     {
         _lblUsbHint.Text = "检测到 USB 连接的 Quest，正在开启无线调试…";
-        await Adb.TcpipAsync(usb.Serial, 5555);
-        var ip = await Adb.WifiIpAsync(usb.Serial);
+        await Adb.TcpipAsync(usb.Serial, 5555, ct);
+        var ip = await Adb.WifiIpAsync(usb.Serial, ct);
         if (!string.IsNullOrEmpty(ip))
         {
             _lblUsbHint.Text = $"正在通过 WiFi 连接 {ip}…（头显里如弹出“允许无线调试”，请点允许）";
@@ -753,9 +761,9 @@ public sealed class MainForm : Form
             for (var i = 0; i < 6; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                if (await Adb.ConnectAsync(hostPort))
+                if (await Adb.ConnectAsync(hostPort, ct))
                 {
-                    var wirelessModel = await Adb.VerifyQuestAsync(hostPort);
+                    var wirelessModel = await Adb.VerifyQuestAsync(hostPort, ct);
                     if (wirelessModel != null)
                         return new DiscoveryResult(hostPort, wirelessModel, ip, false);
                 }
@@ -804,7 +812,7 @@ public sealed class MainForm : Form
                 pairingEndpoint, code, null, message => _lblPairHint.Text = message,
                 cts?.Token ?? CancellationToken.None);
             _pairCode.Text = "";
-            await StartMirrorAsync(result);
+            await StartMirrorAsync(result, cts?.Token ?? CancellationToken.None);
         }
         catch (OperationCanceledException)
         {

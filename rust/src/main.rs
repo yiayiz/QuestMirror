@@ -36,7 +36,7 @@ fn main() {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
-    let _mutex = unsafe { CreateMutexW(None, true, w!("QuestMirrorRust_SingleInstance")) };
+    let _mutex = unsafe { CreateMutexW(None, true, w!("QuestMirror_SingleInstance")) };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         return;
     }

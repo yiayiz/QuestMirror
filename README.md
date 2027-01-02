@@ -15,26 +15,26 @@ The repository keeps two implementations with identical features. Download which
 
 | Version | Tech stack | UI | Portable size | Download |
 | --- | --- | --- | --- | --- |
-| **Rust v1.1.0** (recommended) | Rust + Windows.UI.Composition + Direct2D | Glass-island style: floating glass top bar, pill buttons, spring animations, light/dark theme follows the system | 11.3 MB (exe ~650 KB) | [QuestMirror-v1.1.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.0/QuestMirror-v1.1.0-win-x64.zip) |
-| **C# v1.0.0** | C# .NET 8 WinForms | Classic light rounded-card UI | 72 MB (self-contained .NET single file) | [QuestMirror-v1.0.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.0.0/QuestMirror-v1.0.0-win-x64.zip) |
+| **Rust v1.1.1** (recommended) | Rust + Windows.UI.Composition + Direct2D | Glass-island style: floating glass top bar, pill buttons, spring animations, light/dark theme follows the system | 11.4 MB (exe ~650 KB) | [QuestMirror-v1.1.1-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.1/QuestMirror-v1.1.1-win-x64.zip) |
+| **C# v1.1.1** | C# .NET 8 WinForms | Classic light rounded-card UI | 72 MB (portable; includes the .NET runtime) | [QuestMirror-csharp-v1.1.1-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.1/QuestMirror-csharp-v1.1.1-win-x64.zip) |
 
 Both versions share the same config folder `%APPDATA%\QuestMirror`, so settings and logs are compatible and you can switch between them at any time.
 
 ## Differences between the two versions
 
-| | Rust v1.1.0 | C# v1.0.0 |
+| | Rust v1.1.1 | C# v1.1.1 |
 | --- | --- | --- |
 | Source location | [`rust/`](rust/) | Repository root (`*.cs`) |
 | Casting features | Auto discovery / auto reconnect / pairing / USB setup / crop / fullscreen / auto-start | Same |
 | UI | Glass islands, pills, spring animations, light/dark theme, live backdrop blur | Light rounded cards |
 | Window | Frameless: drag from any blank area or the video; fullscreen is not always-on-top | Standard title bar |
-| Size | exe ~650 KB, zip 11.3 MB | Self-contained single file, zip 72 MB |
+| Size | exe ~650 KB, zip 11.4 MB | Self-contained portable folder, zip 72 MB |
 | Runtime dependency | None (built into Windows 10/11) | None (.NET runtime bundled) |
 | Memory | ~55 MB private | ~100 MB |
 
 ## Screenshots
 
-Rust v1.1.0:
+Rust v1.1.1:
 
 ![Rust main window](rust/docs/images/ui.png)
 
@@ -42,7 +42,7 @@ Rust v1.1.0:
 
 ![Rust settings](rust/docs/images/settings.png)
 
-C# v1.0.0:
+C# v1.1.1:
 
 ![C# main window](docs/images/ui.png)
 
@@ -146,10 +146,10 @@ Requires a Rust toolchain (rustup, stable; `x86_64-pc-windows-gnu` or `x86_64-pc
 cd rust
 cargo build --release
 # Build the portable zip (exe + scrcpy runtime)
-pwsh -File build.ps1 -Version 1.1.0
+pwsh -File build.ps1 -Version 1.1.1
 ```
 
-Output: `rust\dist\QuestMirror-v1.1.0-win-x64.zip`. See [rust/README.md](rust/README.md) for details.
+Output: `rust\dist\QuestMirror-v1.1.1-win-x64.zip`. See [rust/README.md](rust/README.md) for details.
 
 ### C# version (repository root)
 
@@ -159,11 +159,11 @@ Requires the .NET 8 SDK (Windows):
 # Development build
 dotnet build -c Release
 
-# Build the portable zip (self-contained single file + scrcpy runtime)
-pwsh -File build.ps1 -Version 1.0.0
+# Build the portable zip (self-contained folder + scrcpy runtime)
+pwsh -File build.ps1 -Version 1.1.1
 ```
 
-Output: `dist\QuestMirror-v1.0.0-win-x64.zip`.
+Output: `dist\QuestMirror-csharp-v1.1.1-win-x64.zip`.
 
 ## Repository layout
 
@@ -186,7 +186,7 @@ QuestMirror/
 ├─ build.ps1             C# packaging script
 ├─ docs/images/          C# screenshots
 ├─ runtime/scrcpy/       adb + scrcpy 5.2 bundled with the C# version
-└─ rust/                 Rust version (v1.1.0)
+└─ rust/                 Rust version (v1.1.1)
    ├─ Cargo.toml
    ├─ src/               Sources (app / window / gfx / glass / painter / adb / discovery / scrcpy …)
    ├─ build.ps1          Rust packaging script
@@ -201,7 +201,8 @@ Every version is available on the [Releases](../../releases) page, listed here i
 | Version | Highlights | Download |
 | --- | --- | --- |
 | [v1.0.0 (C#)](https://github.com/yiayiz/QuestMirror/releases/tag/v1.0.0) | First release: C# WinForms UI; auto discovery / auto reconnect / pairing / USB setup / single-eye 16:9 crop / fullscreen / launch at startup | [QuestMirror-v1.0.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.0.0/QuestMirror-v1.0.0-win-x64.zip) |
-| [v1.1.0 (Rust)](https://github.com/yiayiz/QuestMirror/releases/tag/v1.1.0) (latest) | Rust rewrite: glass-island UI, spring animations, light/dark theme; frameless window draggable from any blank area or the video; fullscreen no longer always-on-top; version shown in the UI and `--version`; settings panel no longer hidden behind the video window | [QuestMirror-v1.1.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.0/QuestMirror-v1.1.0-win-x64.zip) |
+| [v1.1.0 (Rust)](https://github.com/yiayiz/QuestMirror/releases/tag/v1.1.0) | Rust rewrite: glass-island UI, spring animations, light/dark theme; frameless window draggable from any blank area or the video; fullscreen no longer always-on-top; version shown in the UI and `--version`; settings panel no longer hidden behind the video window | [QuestMirror-v1.1.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.0/QuestMirror-v1.1.0-win-x64.zip) |
+| [v1.1.1 (Rust + C#)](https://github.com/yiayiz/QuestMirror/releases/tag/v1.1.1) (latest) | Fixed shutdown and stale task handling; prevented stale/foreign scrcpy windows from being embedded; Rust now prefers hardware rendering, with WARP as fallback; improved discovery cancellation and Wi-Fi address parsing | [Rust ZIP](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.1/QuestMirror-v1.1.1-win-x64.zip) · [C# ZIP](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.1/QuestMirror-csharp-v1.1.1-win-x64.zip) |
 
 ## Credits
 

@@ -12,9 +12,9 @@ public static class Discovery
     public static async Task<DiscoveryResult?> FindAsync(AppConfig cfg, Action<string> progress, CancellationToken ct)
     {
         progress("正在启动 ADB…");
-        await Adb.RunAsync("start-server", 10000);
+        await Adb.RunAsync("start-server", 10000, ct);
 
-        var devices = await Adb.DevicesAsync();
+        var devices = await Adb.DevicesAsync(ct);
         var sawUnauthorized = false;
 
         foreach (var device in devices)
@@ -27,15 +27,15 @@ public static class Discovery
             }
             if (device.State != "device") continue;
 
-            var model = string.IsNullOrEmpty(device.Model) ? await Adb.ModelAsync(device.Serial) : device.Model;
+            var model = string.IsNullOrEmpty(device.Model) ? await Adb.ModelAsync(device.Serial, ct) : device.Model;
             if (!Adb.IsQuestModel(model)) continue;
 
             if (device.Serial.Contains(':'))
                 return new DiscoveryResult(device.Serial, model, device.Serial.Split(':')[0], false);
 
             progress("检测到 USB 连接的 Quest，正在开启无线调试…");
-            await Adb.TcpipAsync(device.Serial, 5555);
-            var ip = await Adb.WifiIpAsync(device.Serial);
+            await Adb.TcpipAsync(device.Serial, 5555, ct);
+            var ip = await Adb.WifiIpAsync(device.Serial, ct);
             if (!string.IsNullOrEmpty(ip))
             {
                 var wirelessSerial = $"{ip}:5555";
@@ -43,9 +43,9 @@ public static class Discovery
                 {
                     ct.ThrowIfCancellationRequested();
                     progress($"正在通过 WiFi 连接 {ip}…（头显里如弹出“允许无线调试”，请点允许）");
-                    if (await Adb.ConnectAsync(wirelessSerial))
+                    if (await Adb.ConnectAsync(wirelessSerial, ct))
                     {
-                        var wirelessModel = await Adb.VerifyQuestAsync(wirelessSerial);
+                        var wirelessModel = await Adb.VerifyQuestAsync(wirelessSerial, ct);
                         if (wirelessModel != null)
                             return new DiscoveryResult(wirelessSerial, wirelessModel, ip, false);
                     }
@@ -59,17 +59,17 @@ public static class Discovery
             progress("请在头显里点“允许 USB 调试”");
 
         progress("正在通过 mDNS 查找…");
-        var services = await Adb.MdnsAsync();
+        var services = await Adb.MdnsAsync(ct);
         foreach (var service in services.Where(s => s.Type.Contains("_adb-tls-connect", StringComparison.Ordinal)))
         {
             ct.ThrowIfCancellationRequested();
             var hostPort = $"{service.Host}:{service.Port}";
-            if (await Adb.ConnectAsync(hostPort))
+            if (await Adb.ConnectAsync(hostPort, ct))
             {
-                var model = await Adb.VerifyQuestAsync(hostPort);
+                var model = await Adb.VerifyQuestAsync(hostPort, ct);
                 if (model != null)
                     return new DiscoveryResult(hostPort, model, service.Host, false);
-                await Adb.DisconnectAsync(hostPort);
+                await Adb.DisconnectAsync(hostPort, ct);
             }
         }
 
@@ -77,12 +77,12 @@ public static class Discovery
         {
             progress($"正在尝试上次连接的 {cfg.LastIp}…");
             var hostPort = $"{cfg.LastIp}:5555";
-            if (await Adb.ConnectAsync(hostPort))
+            if (await Adb.ConnectAsync(hostPort, ct))
             {
-                var model = await Adb.VerifyQuestAsync(hostPort);
+                var model = await Adb.VerifyQuestAsync(hostPort, ct);
                 if (model != null)
                     return new DiscoveryResult(hostPort, model, cfg.LastIp, false);
-                await Adb.DisconnectAsync(hostPort);
+                await Adb.DisconnectAsync(hostPort, ct);
             }
         }
 
@@ -95,12 +95,12 @@ public static class Discovery
         {
             ct.ThrowIfCancellationRequested();
             var hostPort = $"{ip}:5555";
-            if (await Adb.ConnectAsync(hostPort))
+            if (await Adb.ConnectAsync(hostPort, ct))
             {
-                var model = await Adb.VerifyQuestAsync(hostPort);
+                var model = await Adb.VerifyQuestAsync(hostPort, ct);
                 if (model != null)
                     return new DiscoveryResult(hostPort, model, ip, false);
-                await Adb.DisconnectAsync(hostPort);
+                await Adb.DisconnectAsync(hostPort, ct);
             }
         }
 
@@ -111,7 +111,7 @@ public static class Discovery
         string pairingHostPort, string code, string? connectHostPort, Action<string> progress, CancellationToken ct)
     {
         progress($"正在配对 {pairingHostPort}…");
-        var paired = await Adb.PairAsync(pairingHostPort, code);
+        var paired = await Adb.PairAsync(pairingHostPort, code, ct);
         if (!paired)
             throw new InvalidOperationException("配对失败：请确认配对码正确，且头显仍停留在“使用配对码配对设备”页面。");
 
@@ -121,14 +121,14 @@ public static class Discovery
         for (var i = 0; i < 8; i++)
         {
             ct.ThrowIfCancellationRequested();
-            var services = await Adb.MdnsAsync();
+            var services = await Adb.MdnsAsync(ct);
             foreach (var connect in services.Where(s =>
                          s.Type.Contains("_adb-tls-connect", StringComparison.Ordinal)))
             {
                 var hostPort = $"{connect.Host}:{connect.Port}";
-                if (await Adb.ConnectAsync(hostPort))
+                if (await Adb.ConnectAsync(hostPort, ct))
                 {
-                    var model = await Adb.VerifyQuestAsync(hostPort);
+                    var model = await Adb.VerifyQuestAsync(hostPort, ct);
                     if (model != null)
                         return new DiscoveryResult(hostPort, model, connect.Host, false);
                 }
@@ -141,9 +141,9 @@ public static class Discovery
         candidates.Add($"{ip}:5555");
         foreach (var hostPort in candidates.Distinct())
         {
-            if (await Adb.ConnectAsync(hostPort))
+            if (await Adb.ConnectAsync(hostPort, ct))
             {
-                var model = await Adb.VerifyQuestAsync(hostPort);
+                var model = await Adb.VerifyQuestAsync(hostPort, ct);
                 if (model != null)
                     return new DiscoveryResult(hostPort, model, ip, false);
             }

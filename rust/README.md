@@ -2,9 +2,9 @@
 
 **English** | [中文](README.zh-CN.md)
 
-A lightweight tool that casts the screen of a **Meta Quest 3 / Quest 3S** to a Windows PC over Wi-Fi. This is the **Rust rewrite** of QuestMirror (current version v1.1.0): same features as the C# version, with a glass-island UI inspired by [Smooth](https://github.com/fursonek/smooth) (visual and interaction style only, no code copied). Single exe ~650 KB.
+A lightweight tool that casts the screen of a **Meta Quest 3 / Quest 3S** to a Windows PC over Wi-Fi. This is the **Rust rewrite** of QuestMirror (current version v1.1.1): same features as the C# version, with a glass-island UI inspired by [Smooth](https://github.com/fursonek/smooth) (visual and interaction style only, no code copied). Single exe ~650 KB.
 
-> This folder is the Rust version in the repository; the C# version (v1.0.0) lives at the repository root. See the [root README](../README.md) for an overview of both.
+> This folder is the Rust version in the repository; the C# version (v1.1.1) lives at the repository root. See the [root README](../README.md) for an overview of both.
 
 - **No casting app is needed on the headset** — just enable Developer Mode and Wireless Debugging (or use the open-source Oculus Wireless ADB tool to turn it on with one tap).
 - On Windows, the app finds the headset automatically, connects automatically and shows the picture; it reconnects automatically after the headset powers off or reboots.
@@ -27,7 +27,7 @@ A lightweight tool that casts the screen of a **Meta Quest 3 / Quest 3S** to a W
 
 ## Download (portable)
 
-Go to [Releases](../../releases/tag/v1.1.0) and download `QuestMirror-v1.1.0-win-x64.zip` (direct link: [QuestMirror-v1.1.0-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.0/QuestMirror-v1.1.0-win-x64.zip)):
+Go to [Releases](../../releases/tag/v1.1.1) and download `QuestMirror-v1.1.1-win-x64.zip` (direct link: [QuestMirror-v1.1.1-win-x64.zip](https://github.com/yiayiz/QuestMirror/releases/download/v1.1.1/QuestMirror-v1.1.1-win-x64.zip)):
 
 1. Extract to any folder (e.g. `D:\QuestMirror`).
 2. Double-click `QuestMirror.exe` — no installation and no runtime needed.
@@ -123,10 +123,10 @@ Requires a Rust toolchain (rustup, stable; `x86_64-pc-windows-gnu` or `x86_64-pc
 cargo build
 
 # Build the portable zip (exe + scrcpy runtime)
-pwsh -File build.ps1 -Version 1.1.0
+pwsh -File build.ps1 -Version 1.1.1
 ```
 
-Output: `dist\QuestMirror-v1.1.0-win-x64.zip`.
+Output: `dist\QuestMirror-v1.1.1-win-x64.zip`.
 
 Developer flags:
 

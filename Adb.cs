@@ -14,8 +14,9 @@ public static class Adb
     public static string AdbExe => Path.Combine(ScrcpyDir, "adb.exe");
     public static string ScrcpyExe => Path.Combine(ScrcpyDir, "scrcpy.exe");
 
-    public static async Task<(int Code, string Output)> RunAsync(string args, int timeoutMs = 15000)
+    public static async Task<(int Code, string Output)> RunAsync(string args, int timeoutMs = 15000, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         var psi = new ProcessStartInfo
         {
             FileName = AdbExe,
@@ -46,15 +47,19 @@ public static class Adb
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
-        using var cts = new CancellationTokenSource(timeoutMs);
+        using var budget = new CancellationTokenSource(timeoutMs);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct, budget.Token);
         try
         {
             await process.WaitForExitAsync(cts.Token);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
             try { process.Kill(entireProcessTree: true); } catch { }
-            return (-1, output + "\n[timeout]");
+            ct.ThrowIfCancellationRequested();
+            if (budget.IsCancellationRequested)
+                return (-1, output + "\n[timeout]");
+            return (-1, output.ToString());
         }
 
         process.WaitForExit();
@@ -83,9 +88,9 @@ public static class Adb
         return list;
     }
 
-    public static async Task<List<AdbDevice>> DevicesAsync()
+    public static async Task<List<AdbDevice>> DevicesAsync(CancellationToken ct = default)
     {
-        var (_, output) = await RunAsync("devices -l", 8000);
+        var (_, output) = await RunAsync("devices -l", 8000, ct);
         return ParseDevices(output);
     }
 
@@ -109,9 +114,9 @@ public static class Adb
         return list;
     }
 
-    public static async Task<List<MdnsService>> MdnsAsync()
+    public static async Task<List<MdnsService>> MdnsAsync(CancellationToken ct = default)
     {
-        var (_, output) = await RunAsync("mdns services", 6000);
+        var (_, output) = await RunAsync("mdns services", 6000, ct);
         return ParseMdns(output);
     }
 
@@ -140,55 +145,55 @@ public static class Adb
         return (int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value));
     }
 
-    public static async Task<string> ShellAsync(string serial, string command)
+    public static async Task<string> ShellAsync(string serial, string command, CancellationToken ct = default)
     {
-        var (_, output) = await RunAsync($"-s {serial} shell {command}", 8000);
+        var (_, output) = await RunAsync($"-s {serial} shell {command}", 8000, ct);
         return output.Trim();
     }
 
-    public static async Task<string> ModelAsync(string serial)
+    public static async Task<string> ModelAsync(string serial, CancellationToken ct = default)
     {
-        var model = await ShellAsync(serial, "getprop ro.product.model");
+        var model = await ShellAsync(serial, "getprop ro.product.model", ct);
         return model.Replace("\r", "").Trim();
     }
 
-    public static async Task<string> WifiIpAsync(string serial)
+    public static async Task<string> WifiIpAsync(string serial, CancellationToken ct = default)
     {
-        var route = await ShellAsync(serial, "ip route");
+        var route = await ShellAsync(serial, "ip route", ct);
         var ip = ParseIpRoute(route);
         if (!string.IsNullOrEmpty(ip)) return ip;
 
-        var addr = await ShellAsync(serial, "ip -f inet addr show wlan0");
+        var addr = await ShellAsync(serial, "ip -f inet addr show wlan0", ct);
         var match = Regex.Match(addr, @"inet\s+(\d+\.\d+\.\d+\.\d+)");
         return match.Success ? match.Groups[1].Value : "";
     }
 
-    public static async Task<(int Width, int Height)> DisplaySizeAsync(string serial)
+    public static async Task<(int Width, int Height)> DisplaySizeAsync(string serial, CancellationToken ct = default)
     {
-        var size = await ShellAsync(serial, "wm size");
+        var size = await ShellAsync(serial, "wm size", ct);
         return ParseWmSize(size);
     }
 
-    public static async Task<bool> ConnectAsync(string hostPort)
+    public static async Task<bool> ConnectAsync(string hostPort, CancellationToken ct = default)
     {
-        var (_, output) = await RunAsync($"connect {hostPort}", 8000);
+        var (_, output) = await RunAsync($"connect {hostPort}", 8000, ct);
         return output.Contains("connected to", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static async Task DisconnectAsync(string hostPort)
+    public static async Task DisconnectAsync(string hostPort, CancellationToken ct = default)
     {
-        await RunAsync($"disconnect {hostPort}", 5000);
+        await RunAsync($"disconnect {hostPort}", 5000, ct);
     }
 
-    public static async Task<bool> PairAsync(string hostPort, string code)
+    public static async Task<bool> PairAsync(string hostPort, string code, CancellationToken ct = default)
     {
-        var (_, output) = await RunAsync($"pair {hostPort} {code}", 15000);
+        var (_, output) = await RunAsync($"pair {hostPort} {code}", 15000, ct);
         return output.Contains("Successfully paired", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static async Task TcpipAsync(string serial, int port = 5555)
+    public static async Task TcpipAsync(string serial, int port = 5555, CancellationToken ct = default)
     {
-        await RunAsync($"-s {serial} tcpip {port}", 10000);
+        await RunAsync($"-s {serial} tcpip {port}", 10000, ct);
     }
 
     public static bool IsQuestModel(string model)
@@ -197,12 +202,12 @@ public static class Adb
                model.Contains("Oculus", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static async Task<string?> VerifyQuestAsync(string serial)
+    public static async Task<string?> VerifyQuestAsync(string serial, CancellationToken ct = default)
     {
-        var devices = await DevicesAsync();
+        var devices = await DevicesAsync(ct);
         var device = devices.FirstOrDefault(d => d.Serial == serial);
         if (device == null || device.State != "device") return null;
-        var model = await ModelAsync(serial);
+        var model = await ModelAsync(serial, ct);
         return IsQuestModel(model) ? model : null;
     }
 }

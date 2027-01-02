@@ -233,6 +233,16 @@ pub fn model(serial: &str) -> String {
     shell(serial, "getprop ro.product.model").replace('\r', "").trim().to_string()
 }
 
+pub fn parse_ip_addr(output: &str) -> String {
+    for token in output.split_whitespace() {
+        let ip = token.split('/').next().unwrap_or(token);
+        if is_ipv4(ip) {
+            return ip.to_string();
+        }
+    }
+    String::new()
+}
+
 pub fn wifi_ip(serial: &str) -> String {
     let route = shell(serial, "ip route");
     let ip = parse_ip_route(&route);
@@ -240,12 +250,7 @@ pub fn wifi_ip(serial: &str) -> String {
         return ip;
     }
     let addr = shell(serial, "ip -f inet addr show wlan0");
-    for tok in addr.split_whitespace() {
-        if is_ipv4(tok) {
-            return tok.to_string();
-        }
-    }
-    String::new()
+    parse_ip_addr(&addr)
 }
 
 pub fn connect(host_port: &str) -> bool {

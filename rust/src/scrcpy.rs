@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader};
 use std::os::windows::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use windows::core::*;
@@ -16,6 +16,28 @@ use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub const WINDOW_TITLE: &str = "QuestMirrorVideo";
+const STOP_TIMEOUT: Duration = Duration::from_secs(3);
+
+pub fn video_window_title(session: u64) -> String {
+    format!("{WINDOW_TITLE}-{}-{session}", std::process::id())
+}
+
+pub fn owns_process_window(window_pid: u32, process_pid: u32) -> bool {
+    process_pid != 0 && window_pid == process_pid
+}
+
+fn find_owned_window(title: &str, pid: u32) -> Option<HWND> {
+    if pid == 0 {
+        return None;
+    }
+    let hwnd = unsafe { FindWindowW(None, &HSTRING::from(title)) }.ok()?;
+    if hwnd.0.is_null() {
+        return None;
+    }
+    let mut owner_pid = 0;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut owner_pid)) };
+    owns_process_window(owner_pid, pid).then_some(hwnd)
+}
 
 pub fn profile_kind(model: &str) -> &'static str {
     let m = model.to_ascii_lowercase();
@@ -38,7 +60,7 @@ pub fn profile(kind: &str, view_mode: &str) -> Option<(&'static str, i32)> {
     }
 }
 
-pub fn build_args(serial: &str, model: &str, cfg: &AppConfig) -> Vec<String> {
+pub fn build_args(serial: &str, model: &str, cfg: &AppConfig, window_title: &str) -> Vec<String> {
     let bitrate = match cfg.quality.as_str() {
         "smooth" => 8,
         "high" => 30,
@@ -47,7 +69,7 @@ pub fn build_args(serial: &str, model: &str, cfg: &AppConfig) -> Vec<String> {
     let mut args: Vec<String> = vec![
         "-s".into(),
         serial.into(),
-        format!("--window-title={}", WINDOW_TITLE),
+        format!("--window-title={}", window_title),
         "--window-x=0".into(),
         "--window-y=0".into(),
         "--no-audio".into(),
@@ -71,29 +93,39 @@ pub fn build_args(serial: &str, model: &str, cfg: &AppConfig) -> Vec<String> {
 
 pub struct ScrcpyLauncher {
     pid: u32,
+    demo_mode: bool,
     pub video_hwnd: isize,
     tx: Sender<Msg>,
     wake: isize,
     stop: Arc<AtomicBool>,
     gen: u64,
+    exited: Option<Receiver<()>>,
 }
 
 impl ScrcpyLauncher {
     pub fn new(tx: Sender<Msg>, wake: isize) -> Self {
-        Self { pid: 0, video_hwnd: 0, tx, wake, stop: Arc::new(AtomicBool::new(true)), gen: 0 }
+        Self { pid: 0, demo_mode: false, video_hwnd: 0, tx, wake, stop: Arc::new(AtomicBool::new(true)), gen: 0, exited: None }
+    }
+    pub fn generation(&self) -> u64 {
+        self.gen
     }
     pub fn embedded(&self) -> bool {
         self.video_hwnd != 0
     }
     pub fn start(&mut self, serial: &str, model: &str, cfg: &AppConfig) -> std::result::Result<(), String> {
-        self.stop();
-        let args = build_args(serial, model, cfg);
+        if !self.stop() {
+            let _ = self.tx.send(Msg::ScrcpyLog(self.gen, "上一次的 scrcpy 进程未在 3 秒内退出，请稍后重试。".into()));
+            return Err("等待旧投屏进程退出超时".into());
+        }
+        let title = video_window_title(self.gen);
+        let args = build_args(serial, model, cfg, &title);
         let mut cmd = Command::new(adb::scrcpy_exe());
         cmd.args(&args).current_dir(adb::scrcpy_dir()).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).creation_flags(CREATE_NO_WINDOW.0);
         let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+        self.demo_mode = false;
         self.pid = child.id();
-        self.gen += 1;
         let gen = self.gen;
+        let pid = self.pid;
         let stop = Arc::new(AtomicBool::new(false));
         self.stop = stop.clone();
         let tx = self.tx.clone();
@@ -102,7 +134,7 @@ impl ScrcpyLauncher {
             let tx = tx.clone();
             std::thread::spawn(move || {
                 for line in BufReader::new(out).lines().map_while(|r| r.ok()) {
-                    let _ = tx.send(Msg::ScrcpyLog(line));
+                    let _ = tx.send(Msg::ScrcpyLog(gen, line));
                     window::wake(wake);
                 }
             });
@@ -111,75 +143,79 @@ impl ScrcpyLauncher {
             let tx = tx.clone();
             std::thread::spawn(move || {
                 for line in BufReader::new(err).lines().map_while(|r| r.ok()) {
-                    let _ = tx.send(Msg::ScrcpyLog(line));
+                    let _ = tx.send(Msg::ScrcpyLog(gen, line));
                     window::wake(wake);
                 }
             });
         }
         let stop_exit = stop.clone();
         let tx_exit = tx.clone();
+        let (exited_tx, exited_rx) = std::sync::mpsc::channel();
+        self.exited = Some(exited_rx);
         std::thread::spawn(move || {
             let status = child.wait();
             if !stop_exit.load(Ordering::Relaxed) {
                 let code = status.ok().and_then(|s| s.code()).unwrap_or(-1);
-                let _ = tx_exit.send(Msg::ScrcpyLog(format!("scrcpy 已退出，退出码={}", code)));
-                let _ = tx_exit.send(Msg::ScrcpyExited);
+                let _ = tx_exit.send(Msg::ScrcpyLog(gen, format!("scrcpy 已退出，退出码={}", code)));
+                let _ = tx_exit.send(Msg::ScrcpyExited(gen));
                 window::wake(wake);
             }
+            let _ = exited_tx.send(());
         });
         let stop_embed = stop.clone();
         let tx_embed = tx.clone();
         std::thread::spawn(move || {
             let deadline = Instant::now() + Duration::from_secs(12);
             while Instant::now() < deadline && !stop_embed.load(Ordering::Relaxed) {
-                let hwnd = unsafe { FindWindowW(None, &HSTRING::from(WINDOW_TITLE)) };
-                if let Ok(h) = hwnd {
-                    if !h.0.is_null() {
-                        let _ = tx_embed.send(Msg::EmbedFound(h.0 as isize));
-                        window::wake(wake);
-                        return;
-                    }
+                if let Some(h) = find_owned_window(&title, pid) {
+                    let _ = tx_embed.send(Msg::EmbedFound(gen, h.0 as isize));
+                    window::wake(wake);
+                    return;
                 }
                 std::thread::sleep(Duration::from_millis(120));
             }
             if !stop_embed.load(Ordering::Relaxed) {
-                let _ = tx_embed.send(Msg::EmbedTimeout);
+                let _ = tx_embed.send(Msg::EmbedTimeout(gen));
                 window::wake(wake);
             }
         });
-        let _ = gen;
         Ok(())
     }
 
-    pub fn watch_window(&self) {
+    pub fn watch_window(&mut self) {
+        self.demo_mode = true;
         self.stop.store(false, Ordering::Relaxed);
+        let gen = self.gen;
         let tx = self.tx.clone();
         let wake = self.wake;
         let stop = self.stop.clone();
         std::thread::spawn(move || {
             let deadline = Instant::now() + Duration::from_secs(12);
             while Instant::now() < deadline && !stop.load(Ordering::Relaxed) {
-                let hwnd = unsafe { FindWindowW(None, &HSTRING::from(WINDOW_TITLE)) };
-                if let Ok(h) = hwnd {
-                    if !h.0.is_null() {
-                        let _ = tx.send(Msg::EmbedFound(h.0 as isize));
-                        window::wake(wake);
-                        return;
-                    }
+                if let Some(h) = find_owned_window(WINDOW_TITLE, std::process::id()) {
+                    let _ = tx.send(Msg::EmbedFound(gen, h.0 as isize));
+                    window::wake(wake);
+                    return;
                 }
                 std::thread::sleep(Duration::from_millis(120));
             }
             if !stop.load(Ordering::Relaxed) {
-                let _ = tx.send(Msg::EmbedTimeout);
+                let _ = tx.send(Msg::EmbedTimeout(gen));
                 window::wake(wake);
             }
         });
     }
 
     pub fn attach(&mut self, hwnd: isize, main_hwnd: isize, rect: (i32, i32, i32, i32)) -> bool {
+        let expected_pid = if self.demo_mode { std::process::id() } else { self.pid };
+        if expected_pid == 0 {
+            return false;
+        }
         unsafe {
             let h = HWND(hwnd as *mut core::ffi::c_void);
-            if !IsWindow(Some(h)).as_bool() || IsHungAppWindow(h).as_bool() {
+            let mut window_pid = 0;
+            GetWindowThreadProcessId(h, Some(&mut window_pid));
+            if !owns_process_window(window_pid, expected_pid) || !IsWindow(Some(h)).as_bool() || IsHungAppWindow(h).as_bool() {
                 return false;
             }
             let style = GetWindowLongPtrW(h, GWL_STYLE) as u32;
@@ -229,15 +265,30 @@ impl ScrcpyLauncher {
         }
     }
 
-    pub fn stop(&mut self) {
+    pub fn stop(&mut self) -> bool {
+        self.gen = self.gen.wrapping_add(1);
         self.stop.store(true, Ordering::Relaxed);
         self.video_hwnd = 0;
         window::set_video(0, 0, 0, 0, 0);
-        if self.pid != 0 {
-            let pid = self.pid;
-            self.pid = 0;
-            let _ = Command::new("taskkill").args(["/F", "/T", "/PID", &pid.to_string()]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW.0).spawn();
+        let demo_mode = self.demo_mode;
+        self.demo_mode = false;
+        if demo_mode {
+            self.exited.take();
+            return true;
         }
+        let pid = self.pid;
+        self.pid = 0;
+        let exited = self.exited.take();
+        if pid == 0 {
+            return exited.is_none_or(|rx| rx.recv_timeout(STOP_TIMEOUT).is_ok());
+        }
+        if let Some(rx) = &exited {
+            if rx.recv_timeout(Duration::ZERO).is_ok() {
+                return true;
+            }
+        }
+        let _ = Command::new("taskkill").args(["/F", "/T", "/PID", &pid.to_string()]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW.0).status();
+        exited.is_none_or(|rx| rx.recv_timeout(STOP_TIMEOUT).is_ok())
     }
 }
 

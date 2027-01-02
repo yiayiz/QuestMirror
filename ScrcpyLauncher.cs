@@ -37,7 +37,7 @@ public sealed class ScrcpyLauncher : IDisposable
     public bool IsRunning => _process != null && !_process.HasExited;
     public bool Embedded => _childHwnd != IntPtr.Zero;
 
-    public static List<string> BuildArgs(string serial, string model, AppConfig cfg)
+    public static List<string> BuildArgs(string serial, string model, AppConfig cfg, string? windowTitle = null)
     {
         var bitrate = cfg.Quality switch
         {
@@ -49,7 +49,7 @@ public sealed class ScrcpyLauncher : IDisposable
         var args = new List<string>
         {
             "-s", serial,
-            $"--window-title={WindowTitle}",
+            $"--window-title={windowTitle ?? WindowTitle}",
             "--window-x=0",
             "--window-y=0",
             "--no-audio",
@@ -81,12 +81,16 @@ public sealed class ScrcpyLauncher : IDisposable
         return args;
     }
 
+    public static bool OwnsProcessWindow(uint windowPid, uint processPid) => processPid != 0 && windowPid == processPid;
+
     public void Start(string serial, string model, AppConfig cfg, Panel host)
     {
-        Stop();
+        if (!StopCore())
+            throw new InvalidOperationException("旧投屏进程未能在 5 秒内退出，请稍后重试");
         _host = host;
 
-        var args = BuildArgs(serial, model, cfg);
+        var windowTitle = $"{WindowTitle}-{Guid.NewGuid():N}";
+        var args = BuildArgs(serial, model, cfg, windowTitle);
         var psi = new ProcessStartInfo
         {
             FileName = Adb.ScrcpyExe,
@@ -118,7 +122,7 @@ public sealed class ScrcpyLauncher : IDisposable
         process.BeginErrorReadLine();
 
         _embedCts = new CancellationTokenSource();
-        _ = EmbedLoopAsync(_embedCts.Token);
+        _ = EmbedLoopAsync(process, windowTitle, _embedCts.Token);
     }
 
     private static string Quote(string arg)
@@ -127,33 +131,37 @@ public sealed class ScrcpyLauncher : IDisposable
         return "\"" + arg.Replace("\"", "\\\"") + "\"";
     }
 
-    private async Task EmbedLoopAsync(CancellationToken ct)
+    private async Task EmbedLoopAsync(Process process, string windowTitle, CancellationToken ct)
     {
         var deadline = DateTime.UtcNow.AddSeconds(12);
         while (!ct.IsCancellationRequested && DateTime.UtcNow < deadline)
         {
-            if (_process == null || _process.HasExited) return;
-            var hwnd = Native.FindWindow(null, WindowTitle);
-            if (hwnd != IntPtr.Zero)
+            if (!ReferenceEquals(_process, process) || process.HasExited) return;
+            var hwnd = Native.FindWindow(null, windowTitle);
+            if (hwnd != IntPtr.Zero && !process.HasExited)
             {
-                _childHwnd = hwnd;
+                Native.GetWindowThreadProcessId(hwnd, out var pid);
+                if (!OwnsProcessWindow(pid, (uint)process.Id)) continue;
                 Log?.Invoke($"找到 scrcpy 窗口 {hwnd}");
                 var host = _host;
                 if (host != null && host.IsHandleCreated)
                 {
-                    try { host.BeginInvoke(() => Attach(hwnd)); } catch { }
+                    try { host.BeginInvoke(() => Attach(hwnd, process, ct)); } catch { }
                 }
                 return;
             }
             try { await Task.Delay(120, ct); } catch { return; }
         }
-        Log?.Invoke("未找到 scrcpy 窗口，无法嵌入");
+        if (!ct.IsCancellationRequested && ReferenceEquals(_process, process))
+            Log?.Invoke("未找到 scrcpy 窗口，无法嵌入");
     }
 
-    private void Attach(IntPtr hwnd)
+    private void Attach(IntPtr hwnd, Process process, CancellationToken ct)
     {
         var host = _host;
-        if (host == null || !host.IsHandleCreated) return;
+        if (ct.IsCancellationRequested || !ReferenceEquals(_process, process) || host == null || !host.IsHandleCreated) return;
+        Native.GetWindowThreadProcessId(hwnd, out var pid);
+        if (!OwnsProcessWindow(pid, (uint)process.Id)) return;
         if (!Native.IsWindow(hwnd) || Native.IsHungAppWindow(hwnd))
         {
             Log?.Invoke("scrcpy 窗口无响应，跳过嵌入");
@@ -171,6 +179,7 @@ public sealed class ScrcpyLauncher : IDisposable
         Native.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, w, h,
             Native.SWP_NOZORDER | Native.SWP_FRAMECHANGED | Native.SWP_NOACTIVATE | Native.SWP_ASYNCWINDOWPOS);
         Native.ShowWindow(hwnd, Native.SW_SHOW);
+        _childHwnd = hwnd;
         Log?.Invoke("scrcpy 窗口已嵌入");
     }
 
@@ -186,22 +195,39 @@ public sealed class ScrcpyLauncher : IDisposable
 
     public void Stop()
     {
+        if (!StopCore()) Log?.Invoke("旧投屏进程未能在 5 秒内退出");
+    }
+
+    private bool StopCore()
+    {
         _embedCts?.Cancel();
         _embedCts = null;
         _childHwnd = IntPtr.Zero;
 
         var process = _process;
         _process = null;
-        if (process == null) return;
+        if (process == null) return true;
         Log?.Invoke("停止 scrcpy");
+        var stopped = true;
         try
         {
             if (!process.HasExited) process.Kill(entireProcessTree: true);
+            if (!process.WaitForExit(5000))
+            {
+                stopped = false;
+                Log?.Invoke("停止 scrcpy 超时");
+            }
         }
-        catch
+        catch (Exception ex)
         {
+            stopped = false;
+            Log?.Invoke("停止 scrcpy 失败：" + ex.Message);
         }
-        try { process.Dispose(); } catch { }
+        finally
+        {
+            try { process.Dispose(); } catch { }
+        }
+        return stopped;
     }
 
     public void Dispose() => Stop();
